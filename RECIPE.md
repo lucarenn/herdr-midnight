@@ -142,7 +142,7 @@ dialog; Files and Changes open, switch or close the side panel. Right-clicking a
 the terminal menu.
 
 **Keys** (`layout:midnight`): `ctrl-shift-h` Home, `ctrl-shift-j` Work, `ctrl-shift-b` sidebar
-rail, `ctrl-shift-k` picker, `ctrl-shift-f` Files panel, `ctrl-shift-d` Changes panel.
+rail, `ctrl-shift-k` picker, `ctrl-shift-s` Files panel, `ctrl-shift-d` Changes panel.
 Menus show shortcuts as "Ctrl Shift T" (the word "Shift", not ⇧) on Windows and Linux.
 
 ## Built from
@@ -242,9 +242,9 @@ are Herdr's shipped ones (`mods/workspace-chrome/*.svg`, `mods/files/file.svg`,
 - **Don't hand-edit `working-anim.js` or `home-anim.js`;** change the Aseprite export and rerun
   the build script. Draw the workspace alien on a 12×12 grid and the Home creature on 24×24,
   every animation starting and ending on frame 1.
-- **Keys:** Herdr's default `terminal` section binds `ctrl-shift-f` to terminal search, and the
-  `terminal` section beats `layout:midnight`. With a terminal focused, `ctrl-shift-f` searches
-  unless that binding is removed or moved (for example `"ctrl-shift-s": "terminal.search"`).
+- **Keys:** the `terminal` section of `keys.json` beats `layout:midnight`, so a layout key must not
+  be one the terminal section binds. Files sits on `ctrl-shift-s` because Herdr's default
+  `terminal` section keeps `ctrl-shift-f` for terminal search.
 - **The usage endpoint is undocumented** and may change. Without Claude Code signed in, the
   bars stay empty and their tooltip says why.
 - **The rail hides the session list and usage bars.** The focus timer can't open there.
@@ -264,7 +264,7 @@ are Herdr's shipped ones (`mods/workspace-chrome/*.svg`, `mods/files/file.svg`,
 - While that agent works, its workspace alien animates and the session shows the spinner. When
   it finishes unseen, the session star turns `#8fd18f` and the status line says "1 need attention".
 - The fold button and `ctrl-shift-b` switch between the 268 px sidebar and the 56 px rail, and back.
-- Files and Changes in the status line (and `ctrl-shift-f` / `ctrl-shift-d` with the keys
+- Files and Changes in the status line (and `ctrl-shift-s` / `ctrl-shift-d` with the keys
   above) open, switch and close the side panel.
 - With Claude Code signed in, both usage bars show a percentage and reset time within a minute.
 - The clock opens the timer, the footer grows to 212 px, and clicking the ring counts down.

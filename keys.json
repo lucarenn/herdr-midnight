@@ -16,7 +16,7 @@
     },
     "ctrl-shift-b": "midnight-status.toggle-sidebar",
     "ctrl-shift-d": "midnight-status.toggle-changes",
-    "ctrl-shift-f": "midnight-status.toggle-files",
+    "ctrl-shift-s": "midnight-status.toggle-files",
     "ctrl-shift-k": "mod.open:midnight-picker"
   }
 }
