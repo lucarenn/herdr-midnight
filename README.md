@@ -3,6 +3,13 @@
 A dark and sleek layout from outer space, built for the long nights you spend working on your projects.
 <img src="assets/home.png" width="1080">
 
+### Installation
+Tell your agent:
+
+```
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/lucarenn/herdr-midnight
+```
+
 **The home screen** is a dynamic night sky, with twinkling stars, a slowly breathing background and even shooting stars. You are greeted by the clawdian and a random message each time you open it. The input prompt lets you jump into work right away.
 
 
