@@ -1,7 +1,11 @@
 
 ### Herdr Midnight Layout
+
+
 A dark and sleek layout from outer space, built for the long nights you spend working on your projects.
+
 <img src="assets/home.png" width="1080">
+
 
 ### Installation
 Tell your agent:
@@ -10,8 +14,7 @@ Tell your agent:
 Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/lucarenn/herdr-midnight
 ```
 
-**The home screen** is a dynamic night sky, with twinkling stars, a slowly breathing background and even shooting stars. You are greeted by the clawdian and a random message each time you open it. The input prompt lets you jump into work right away.
-
+### Features
 
 <table>
   <tr>
@@ -28,6 +31,8 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/luc
   </tr>
 </table>
 
+On the **home screen**, you are greeted by the clawdian and a random message each time you open it. It shows a dynamic night sky, with twinkling stars, and the input prompt lets you jump into work right away.
+
 ### Hotkeys
 
 | Keys | Action |
@@ -40,7 +45,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/luc
 | `Ctrl+Shift+D` | Changes panel |
 | `Ctrl+1` … `Ctrl+9` | Jump to a session of the current workspace (the numbers in the sidebar) |
 
-All of Herdr's own shortcuts keep working, including terminal search on `Ctrl+Shift+F`.
+---
 
 > The usage bars refresh every 5 minutes and need you to be signed in to Claude Code. They read your login from `~/.claude/.credentials.json` on every refresh and send it only to `api.anthropic.com`, the same place Claude Code sends it. The token is never saved anywhere else. The endpoint isn't officially documented, so it may break at some point.
 
