@@ -764,12 +764,12 @@ export default class MidnightSidebar extends View {
   }
 
   // A dot the fill's width at fraction f of the ring (clockwise from 12 o'clock).
-  pomoCap(f) {
+  pomoCap(f, color) {
     const c = POMO_RING / 2, r = c - POMO_FILL / 2, a = f * 2 * Math.PI;
     return div().absolute()
       .left(c + r * Math.sin(a) - POMO_FILL / 2)
       .top(c - r * Math.cos(a) - POMO_FILL / 2)
-      .size(POMO_FILL).rounded_full().bg(STAR);
+      .size(POMO_FILL).rounded_full().bg(color);
   }
 
   // The open timer: a ring (click to start/pause) over mode chips and controls.
@@ -788,12 +788,12 @@ export default class MidnightSidebar extends View {
       .tooltip(running ? "Pause" : left < total ? "Resume" : "Start")
       .on_click((_e, cx) => { pomoStartStop(); cx.notify(); })
       .child(paint(ringPath(1, POMO_RING, POMO_STROKE), t.input))
-      .child(paint(ringPath(left / total, POMO_RING, POMO_FILL), STAR))
+      .child(paint(ringPath(left / total, POMO_RING, POMO_FILL), t.done))
       // Round caps on both ends of the fill. Paths aren't anti-aliased, so the arc's
       // end crawls across the pixel grid; a rounded div is, and sits at sub-pixel spots.
       .when(left / total > 0.001 && left / total < 0.999, (el) => el
-        .child(this.pomoCap(0))
-        .child(this.pomoCap(left / total)))
+        .child(this.pomoCap(0, t.done))
+        .child(this.pomoCap(left / total, t.done)))
       .child(v_flex().absolute().top(0).left(0).size_full().items_center().justify_center().gap(1)
         .child(div().font_family("Geist Mono").text_size(17).text_color(running ? t.foreground : t.muted).child(mmss(left)))
         .child(div().text_size(10.5).text_color(t.dim).child(POMO_LABEL[p.mode])));

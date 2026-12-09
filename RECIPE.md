@@ -109,7 +109,7 @@ resets. A window whose reset time has passed shows 0% until the next fetch. It f
 then every 5 minutes (every minute after an error). On an error the bars dim to 60% and the
 tooltip says why ("not signed in to Claude Code", "login expired", an HTTP code).
 
-**Focus timer.** The clock opens a panel: an 84 px ring (2 px `input` track, 4 px `#9b8dc8`
+**Focus timer.** The clock opens a panel: an 84 px ring (2 px `input` track, 4 px `done` `#8fd18f`
 fill that empties clockwise from 12 o'clock) with "25:00" in Geist Mono 17 px and "Focus" under
 it; then `focus 25` / `break 5` chips, play/pause and reset. Click the ring to start or pause.
 When time is up the "done" sound plays, the other mode is lined up but not started, and a dot
