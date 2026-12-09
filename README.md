@@ -15,11 +15,11 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/luc
 
 <table>
   <tr>
-    <td><img src="assets/clawdian.gif" width="512"></td>
+    <td><img src="assets/clawdian.gif" width="256"></td>
     <td>Meet the <b>clawdian</b>, an alien who came from its faraway planet just to help you with your projects. You can find it in various parts of the layout and it cheers you on with handcrafted pixel animations made by me.</td>
   </tr>
   <tr>
-    <td><img src="assets/timer.png" width="512"></td>
+    <td><img src="assets/timer.png" width="256"></td>
     <td>
       <b>Claude usage bars:</b> the bottom of the sidebar shows you how much of your session and weekly limits you've used.
       <br><br>
@@ -27,6 +27,20 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/luc
     </td>
   </tr>
 </table>
+
+### Hotkeys
+
+| Keys | Action |
+|---|---|
+| `Ctrl+Shift+H` | Home screen |
+| `Ctrl+Shift+J` | Back to your sessions |
+| `Ctrl+Shift+K` | Search tabs, workspaces and agents |
+| `Ctrl+Shift+B` | Fold the sidebar to icons and back |
+| `Ctrl+Shift+S` | Files panel |
+| `Ctrl+Shift+D` | Changes panel |
+| `Ctrl+1` … `Ctrl+9` | Jump to a session of the current workspace (the numbers in the sidebar) |
+
+All of Herdr's own shortcuts keep working, including terminal search on `Ctrl+Shift+F`.
 
 > The usage bars refresh every 5 minutes and need you to be signed in to Claude Code. They read your login from `~/.claude/.credentials.json` on every refresh and send it only to `api.anthropic.com`, the same place Claude Code sends it. The token is never saved anywhere else. The endpoint isn't officially documented, so it may break at some point.
 
