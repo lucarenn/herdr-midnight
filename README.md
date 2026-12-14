@@ -30,9 +30,9 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/luc
   <tr>
     <td><img src="assets/timer.png" width="256"></td>
     <td>
-      <b>Claude usage bars:</b> the bottom of the sidebar shows you how much of your session and weekly limits you've used.
-      <br><br>
       <b>Focus timer:</b> the clock button next to the settings button opens a pomodoro timer: 25 minutes of focus, 5 minutes of break. Click the ring to start or pause it. A chime plays when time is up.
+      <br><br>
+      <b>Claude usage bars:</b> the bottom of the sidebar shows you how much of your session and weekly limits you've used.
     </td>
   </tr>
 </table>
