@@ -8,10 +8,11 @@ import {
   window, appHome, checking, shared, setShared, nextCommand, notify,
 } from "herdr";
 import * as fs from "fs/promises";
+import { IMAGE, openExternal } from "./opener.js";
 
 const ICON = (name) => `mods/midnight-files/${name}.svg`;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", markdown: "md", py: "python", pyw: "python" };
-const PER_FOLDER = 500, TOTAL = 5000, FILE_LIST = 20000, MAX_TEXT = 1024 * 1024;
+const PINNED_FOLDER = 200, PER_FOLDER = 500, TOTAL = 5000, FILE_LIST = 20000, MAX_TEXT = 1024 * 1024;
 const MD = /\.(md|markdown|mdx)$/i;
 
 // ---- paths -------------------------------------------------------------------
@@ -62,16 +63,16 @@ async function directory(path, on) {
 }
 
 // Every file under root (relative paths), for the filter and pinned folders.
-async function fileList(root, on, git) {
+async function fileList(root, on, git, limit = FILE_LIST) {
   if (git) {
     const r = await exec("git", ["-c", "core.quotepath=off", "ls-files", "-z", "-co", "--exclude-standard"], { cwd: root, on, timeout: 15000 });
-    if (r.code === 0) return r.stdout.split("\0").filter(Boolean).slice(0, FILE_LIST);
+    if (r.code === 0) return r.stdout.split("\0").filter(Boolean).slice(0, limit);
   }
   if (windowsLocal(on)) {
-    const r = await exec("powershell", PS("& { param($p) $n = $p.Length + 1; Get-ChildItem -LiteralPath $p -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\\\(node_modules|\\.git|\\.venv|__pycache__)\\\\' } | Select-Object -First " + FILE_LIST + " | ForEach-Object { $_.FullName.Substring($n).Replace('\\', '/') } } " + psQuote(root)), { on, timeout: 15000 });
+    const r = await exec("powershell", PS("& { param($p) $n = $p.Length + 1; Get-ChildItem -LiteralPath $p -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\\\(node_modules|\\.git|\\.venv|__pycache__)\\\\' } | Select-Object -First " + limit + " | ForEach-Object { $_.FullName.Substring($n).Replace('\\', '/') } } " + psQuote(root)), { on, timeout: 15000 });
     return r.code === 0 ? r.stdout.split(/\r?\n/).filter(Boolean) : [];
   }
-  const r = await exec("sh", ["-c", `cd "$1" && find . -type d \\( -name node_modules -o -name .git -o -name .venv \\) -prune -o -type f -print | head -n ${FILE_LIST}`, "files", root], { on, timeout: 15000 });
+  const r = await exec("sh", ["-c", `cd "$1" && find . -type d \\( -name node_modules -o -name .git -o -name .venv \\) -prune -o -type f -print | head -n ${limit}`, "files", root], { on, timeout: 15000 });
   return r.code === 0 ? r.stdout.split("\n").filter(Boolean).map((p) => p.replace(/^\.\//, "")) : [];
 }
 
@@ -140,7 +141,8 @@ function resolveLine(lines, mark) {
 
 export default class MidnightFiles extends View {
   init(_props, cx) {
-    this.state = { pins: {}, opened: {} };
+    this.state = { pins: {}, opened: {}, expanded: {} };
+    this.folderFiles = {};    // pinned folder -> its files (relative to root), listed directly
     this.marks = {};
     this.ctx = null;          // { key, cwd, on, root, git }
     this.files = null;        // relative paths under root
@@ -177,6 +179,7 @@ export default class MidnightFiles extends View {
     cx.timer.every(10000, (cx) => {
       if (window()?.visible === false || window()?.active === false) return;
       this.refreshTimes(cx);
+      this.loadPinnedFolders(cx);
       if (this.treeOpen) this.refreshTree(cx);
     });
   }
@@ -186,7 +189,7 @@ export default class MidnightFiles extends View {
   // ---- data -----------------------------------------------------------------------
   async loadData() {
     const [s, m] = await Promise.all([readJson(DATA() + "/state.json"), readJson(DATA() + "/marks.json")]);
-    this.state = { pins: s.data.pins ?? {}, opened: s.data.opened ?? {} };
+    this.state = { pins: s.data.pins ?? {}, opened: s.data.opened ?? {}, expanded: s.data.expanded ?? {} };
     this.marks = m.data ?? {};
   }
 
@@ -200,6 +203,7 @@ export default class MidnightFiles extends View {
           if (!changed.length) return; // cancelled
         } catch { await cx.sleep(5000); }
         await this.loadData();
+        this.loadPinnedFolders(cx);
         this.refreshTimes(cx);
         cx.notify();
       }
@@ -220,9 +224,47 @@ export default class MidnightFiles extends View {
       const list = s.pins[root] ?? [];
       s.pins[root] = list.includes(rel) ? list.filter((p) => p !== rel) : [...list, rel];
       if (!s.pins[root].length) delete s.pins[root];
+      if (rel.endsWith("/") && s.expanded[root]) {
+        s.expanded[root] = s.expanded[root].filter((p) => !p.startsWith(rel));
+        if (!s.expanded[root].length) delete s.expanded[root];
+      }
     });
+    if (rel.endsWith("/")) this.loadPinnedFolders(cx);
     this.refreshTimes(cx);
     cx.notify();
+  }
+
+  // Folders in the pinned section start folded; the ones opened are saved ("docs/", "docs/paper/").
+  isExpanded(folder) { return this.ctx ? (this.state.expanded[this.ctx.root] ?? []).includes(folder) : false; }
+  toggleExpanded(folder, cx) {
+    const root = this.ctx.root;
+    this.saveState((s) => {
+      const list = s.expanded[root] ?? [];
+      s.expanded[root] = list.includes(folder) ? list.filter((p) => p !== folder) : [...list, folder];
+      if (!s.expanded[root].length) delete s.expanded[root];
+    });
+    cx.notify();
+  }
+
+  // Pinned folders list their own files, ignored ones too (git ls-files would skip
+  // a folder that .gitignore or .git/info/exclude leaves out).
+  loadPinnedFolders(cx) {
+    const ctx = this.ctx;
+    if (!ctx || this.foldersLoading) return;
+    const folders = this.pins().filter((p) => p.endsWith("/"));
+    if (!folders.length) return;
+    this.foldersLoading = true;
+    cx.spawn(async (cx) => {
+      const lists = await Promise.all(folders.map((f) =>
+        fileList(join(ctx.root, f.slice(0, -1)), ctx.on, false, PINNED_FOLDER).catch(() => null)));
+      this.foldersLoading = false;
+      if (this.ctx !== ctx) return;
+      const next = {};
+      folders.forEach((f, i) => { if (lists[i]) next[f] = lists[i].map((p) => f + p.replace(/\\/g, "/")); });
+      this.folderFiles = next;
+      this.refreshTimes(cx);
+      cx.notify();
+    });
   }
 
   removeMark(abs, id, cx) {
@@ -252,8 +294,9 @@ export default class MidnightFiles extends View {
       this.ctx = { key, cwd: norm(cwd), on, root, git };
       if (same) return;
       this.files = null; this.filesLoading = false; this.entries = new Map(); this.folders = new Set(); this.gitMarks = {};
-      this.mtimes = {};
-      if (this.query || this.pins().some((p) => p.endsWith("/"))) this.ensureFiles(cx);
+      this.mtimes = {}; this.folderFiles = {};
+      if (this.query) this.ensureFiles(cx);
+      this.loadPinnedFolders(cx);
       this.refreshTimes(cx);
       if (this.treeOpen) this.refreshTree(cx);
       cx.notify();
@@ -286,7 +329,8 @@ export default class MidnightFiles extends View {
     }
     const folders = pins.filter((p) => p.endsWith("/")).map((folder) => ({
       folder,
-      files: (this.files ?? []).filter((f) => f.startsWith(folder) && !set.has(f)).slice(0, 60),
+      files: (this.folderFiles[folder] ?? []).filter((f) => !set.has(f)),
+      loaded: folder in this.folderFiles,
     }));
     return { files: [...set], folders };
   }
@@ -573,7 +617,7 @@ export default class MidnightFiles extends View {
       .hover((s) => s.bg(t.hover))
       .when(this.doc?.path === abs, (el) => el.bg(t.selected))
       .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-      .on_click((_e, cx) => this.open(abs, cx))
+      .on_click((_e, cx) => IMAGE.test(rel) && !this.ctx.on ? openExternal(abs) : this.open(abs, cx))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel, cx); })
       .child(dot ? div().size(8).mx(3).flex_none().rounded(4).bg(dot) : svg(ICON(MD.test(rel) ? "file-text" : "file")).size(14).flex_none().text_color(t.muted))
       .child(div().flex_1().min_w(0).truncate().child(label ?? base(rel)))
@@ -613,19 +657,47 @@ export default class MidnightFiles extends View {
           .child(svg(ICON("x")).size(11).text_color(t.dim))));
       this.markRows(abs, t, out);
     }
-    for (const { folder, files } of folders) {
-      out.push(h_flex().id(`pf-${folder}`).h(26).mt(4).flex_none().pl(8).pr(4).gap(7).items_center()
-        .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(folder))
-        .child(this.pinButton(`pf-${folder}-pin`, folder, t, true)));
-      const list = [...files].sort((a, b) => this.recency(b) - this.recency(a) || a.localeCompare(b));
-      for (const rel of list) out.push(this.fileRow(rel, t, { depth: 1, label: rel.slice(folder.length), idPrefix: "pff" }));
-      if (!this.files) out.push(div().pl(32).py(2).text_size(11).text_color(t.dim).child("Loading…"));
-      else if (!files.length) out.push(div().pl(32).py(2).text_size(11).text_color(t.dim).child("Empty"));
+    for (const { folder, files, loaded } of folders) {
+      const open = this.isExpanded(folder);
+      out.push(this.folderRow(folder, folder, 0, open, t, { mt: 4, pinned: true }));
+      if (!open) continue;
+      if (!loaded) out.push(div().pl(40).py(2).text_size(11).text_color(t.dim).child("Loading…"));
+      else if (!files.length) out.push(div().pl(40).py(2).text_size(11).text_color(t.dim).child("Empty"));
+      else this.pinnedTree(folder, files, 1, out, t);
     }
     if (!out.length) out.push(div().px(10).py(8).text_size(12).text_color(t.dim)
       .child("Nothing pinned yet."));
     return out;
+  }
+
+  // A folder row of the pinned section. Click folds; right-click pins or unpins it.
+  folderRow(path, label, depth, open, t, { mt = 0, pinned = false } = {}) {
+    const id = `pf-${path}`, hovered = this.hover === id;
+    return h_flex().id(id).h(28).mt(mt).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
+      .on_click((_e, cx) => this.toggleExpanded(path, cx))
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(path, cx); })
+      .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(12).flex_none().text_color(t.dim))
+      .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
+      .child(div().flex_1().min_w(0).truncate().when(pinned, (el) => el.text_color(t.muted)).child(label))
+      .child(this.pinButton(`${id}-pin`, path, t, pinned || hovered));
+  }
+
+  // The files under a pinned folder as a tree: subfolders first (folded until opened), then files.
+  pinnedTree(prefix, files, depth, out, t) {
+    const subs = new Set(), here = [];
+    for (const f of files) {
+      const rest = f.slice(prefix.length), cut = rest.indexOf("/");
+      if (cut < 0) here.push(f); else subs.add(prefix + rest.slice(0, cut + 1));
+    }
+    for (const sub of [...subs].sort((a, b) => a.localeCompare(b))) {
+      const open = this.isExpanded(sub);
+      out.push(this.folderRow(sub, base(sub.slice(0, -1)), depth, open, t));
+      if (open) this.pinnedTree(sub, files.filter((f) => f.startsWith(sub)), depth + 1, out, t);
+    }
+    here.sort((a, b) => this.recency(b) - this.recency(a) || a.localeCompare(b));
+    for (const rel of here) out.push(this.fileRow(rel, t, { depth, idPrefix: "pff" }));
   }
 
   treeRows(prefix, depth, out, t) {
@@ -643,7 +715,7 @@ export default class MidnightFiles extends View {
         .hover((s) => s.bg(t.hover))
         .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
         .on_click((_e, cx) => this.toggleFolder(rel, cx))
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel + "/", cx); this.ensureFiles(cx); })
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel + "/", cx); })
         .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(12).flex_none().text_color(t.dim))
         .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().min_w(0).truncate().child(e.name))

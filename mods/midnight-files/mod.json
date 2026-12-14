@@ -3,7 +3,8 @@
   "title": "Midnight files",
   "focusable": true,
   "link_handlers": [
-    { "kind": "file", "pattern": "(?i)\\.(md|markdown|mdx|txt|log|rst|json|jsonc|ya?ml|toml|ini|cfg|conf|env|csv|py|pyw|js|mjs|cjs|jsx|ts|tsx|css|scss|html|vue|svelte|glsl|frag|vert|wgsl|hlsl|shader|lua|rs|go|c|h|cpp|hpp|cs|java|kt|swift|rb|php|sh|ps1|bat|sql|xml|svg)$" }
+    { "kind": "file", "pattern": "(?i)\\.(md|markdown|mdx|txt|log|rst|json|jsonc|ya?ml|toml|ini|cfg|conf|env|csv|py|pyw|js|mjs|cjs|jsx|ts|tsx|css|scss|html|vue|svelte|glsl|frag|vert|wgsl|hlsl|shader|lua|rs|go|c|h|cpp|hpp|cs|java|kt|swift|rb|php|sh|ps1|bat|sql|xml|svg)$" },
+    { "kind": "file", "pattern": "(?i)\\.(png|jpe?g|gif|webp|bmp|tiff?|ico|avif|heic|heif)$" }
   ],
   "palette": [
     { "title": "Files: find a file", "command": "midnight-files.focus", "words": "open search quick edit" },
