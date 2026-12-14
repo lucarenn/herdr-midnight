@@ -408,15 +408,15 @@ export default class MidnightSidebar extends View {
         .on_click(action)
         .child(svg(name).size(RAIL_ICON_SIZE));
       return v_flex().size_full().items_center().pt(2).gap(2)
-        .child(cell("midnight-home", this.m("house"), showHome, "Home", atHome ? t.foreground : undefined))
+        .child(cell("midnight-home", this.m("lucide-sparkle"), showHome, "Home", atHome ? t.foreground : undefined))
         .child(cell("midnight-new", I("plus"), startSession, "New session"))
-        .child(cell("midnight-agents", I("circle-check"), () => openOverlay({ mod: "midnight-agentlist", kind: "dialog", width: 420, height: 560 }), needing ? `${needing} need attention` : "Agents", needing ? t.accent : working ? t.working : undefined))
+        .child(cell("midnight-agents", I("layers"), () => openOverlay({ mod: "midnight-agentlist", kind: "dialog", width: 420, height: 560 }), needing ? `${needing} need attention` : "Agents", needing ? t.accent : working ? t.working : undefined))
         .child(cell("midnight-search", I("search"), search, "Search"));
     }
     return v_flex().size_full().pt(2).gap(1)
-      .child(this.nav(t, "midnight-home", this.m("house"), "Home", showHome, null, atHome))
+      .child(this.nav(t, "midnight-home", this.m("lucide-sparkle"), "Home", showHome, null, atHome))
       .child(this.nav(t, "midnight-new", I("plus"), "New session", startSession))
-      .child(this.nav(t, "midnight-agents", I("circle-check"), working ? `Agents · ${working} working` : "Agents",
+      .child(this.nav(t, "midnight-agents", I("layers"), working ? `Agents · ${working} working` : "Agents",
         () => openOverlay({ mod: "midnight-agentlist", kind: "dialog", width: 420, height: 560 }),
         this.badge(t, needing, true)))
       .child(this.nav(t, "midnight-search", I("search"), "Search", search));
@@ -583,7 +583,7 @@ export default class MidnightSidebar extends View {
         localStorage.setItem("midnight.mine", this.mine ? "1" : "0");
         cx.notify();
       })
-      .child(svg(this.m("filter")).size(13));
+      .child(svg(this.m("lucide-list-filter")).size(13));
     const rows = [this.section(t, "Sessions", "sessions", null,
       h_flex().flex_none().gap(2).items_center().child(filter).child(newSession))];
 

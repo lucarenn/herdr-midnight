@@ -5,6 +5,8 @@ cards on the right, under a thin top bar and over a quiet status line. Its home 
 night sky: a halftone dot plume that slowly breathes, twinkling stars, a shooting star now and
 then, and a pixel-art alien beside a pixel-font greeting above a prompt box that starts a session.
 The same alien marks every workspace in the sidebar and dances while an agent there is working.
+A side panel on the right lists the files you pinned and the files your agents marked for you,
+and opens them in a small editor.
 
 ![Midnight](preview.png)
 
@@ -20,8 +22,8 @@ Top to bottom, the window is a column on `canvas` `#050505`, with no system titl
     `#101113`, 1 px `border` `#1f1f1f`, radius 12. Four slots, top to bottom:
     - *Head* (46 px, drags the window): the sidebar-fold button on the left, previous/next
       workspace chevrons on the right.
-    - *Nav* (125 px): four 30 px rows with a 15 px icon and 13 px label: **Home** (house),
-      **New session** (plus), **Agents** (check-circle; "Agents · 2 working" while agents work,
+    - *Nav* (125 px): four 30 px rows with a 15 px icon and 13 px label: **Home** (Lucide
+      sparkle), **New session** (plus), **Agents** (layers; "Agents · 2 working" while agents work,
       plus a dot and count in `accent` `#e4e6f0` for agents that are blocked or done), **Search**
       (magnifier). The selected row is `selected` `#202020`.
     - *Lists* (fills the rest, at least 120 px, scrolls): a `WORKSPACES` header (10.5 px caps,
@@ -42,11 +44,26 @@ Top to bottom, the window is a column on `canvas` `#050505`, with no system titl
       `border` that stays the same when focused, framed even when alone, no pane header).
       Terminals have 16/20 px padding.
     - *Home*: the night sky (below).
-  - **Side panel** (368 px, 280–900 px, hidden at start): Herdr's own `files` or `changes`
-    mod, one at a time.
+  - **Side panel** (368 px, 280–900 px, hidden at start, 10/6 px padding), one at a time:
+    - *Files* (`midnight-files`): a card in `background` `#101113`, 1 px `border`, radius 10.
+      List view: a 42 px header with a search icon and a "Find a file…" field (12.8 px); then
+      a `PINNED & MARKED` section (11 px `dim` caps) of 28 px file rows (file or file-text
+      icon, name, its folder in 11 px `dim`, a pin button that shows on hover or when pinned);
+      a marked file has an 8 px dot in the mark's colour instead of the icon, its whole-file
+      note under it, and one 24 px row per line mark (6 px dot, note in 12 px `muted`, `:line`,
+      an × to dismiss). Pinned folders follow with their files indented. Empty: "Nothing
+      pinned yet." At the bottom a folded `ALL FILES` header (chevron, the root folder's
+      name) opens an alphabetical tree with git status letters. Mark colours: tweak `ansi5`,
+      read `ansi4`, warn `blocked`.
+      File view: a 38 px header (← back, file name in medium weight, a 7 px `blocked` dot
+      while unsaved, Edit/Preview for Markdown, Revert and Save while unsaved, pin), the folder
+      path in 11 px `dim`, then the editor (terminal font, soft wrap, line numbers, theme
+      ANSI syntax colours) or the rendered Markdown.
+    - *Changes*: Herdr's own `changes` mod.
 - **Status line** (26 px, `canvas`, Geist Mono 10.5 px `dim`): on the left the machine (monitor
   or server icon, "This computer") and the branch; on the right a 5 px dot with
-  "N agents · N need attention", then a bordered Files | Changes toggle.
+  "N agents · N need attention", then a bordered Files | Changes toggle. Files gets an
+  `accent` dot when an agent marked something new under the current folder.
 
 **Home screen.** Background `#04070d`. A 2400×1400 halftone plume (12 px dot grid, brighter
 toward the bottom right) scaled to cover, in eight stacked PNG layers. 92 stars (a fixed seed,
@@ -134,6 +151,29 @@ added machine (greyed while loading or unavailable), and Add machine…. The cho
 remembered. When a tab is selected some other way while Home is shown, the view switches to
 Work.
 
+**Files panel.** It shows the focused pane's git repo (its top folder), else the focused
+terminal's folder. The top section holds pinned files, files in pinned folders and marked
+files, newest first (the later of the file's change time and when it was last opened here).
+Pin with the pin button or by right-clicking a row; right-click a folder in the tree to pin
+the folder. Typing in the header fuzzy-filters every file (`git ls-files -co
+--exclude-standard`, else a folder walk, up to 20,000 files); ↑/↓ pick, Enter opens, Esc
+clears. Clicking a file opens it; Markdown opens rendered with an Edit button, everything else
+in the editor. Ctrl+S saves (refusing to overwrite a file that changed on disk since it was
+read); Revert drops the edits. When the file changes on disk it reloads if there are no
+edits, else a banner says "Changed on disk since you opened it." with Reload and Overwrite.
+CRLF files stay CRLF. Files on another machine open read-only. Clicking a line mark opens the
+file, scrolls a dozen lines past the line, selects it and shows the note above the editor.
+The × on a mark removes it. Ctrl+click a file path in a terminal to open it here, at its line.
+Opening the Files panel clears the status line's dot for that folder.
+
+**Marks.** Agents mark files with `mods/midnight-files/mark.py` (`add <file> [--line N] --note
+… --color tweak|read|warn`, `clear`, `remove`, `list`), stdlib Python. A whole-file mark is a
+report to read; a line mark is a value to tweak by hand, anchored by the line's text so it
+survives edits. `mods/midnight-files/skill/SKILL.md` is a Claude Code skill (`herdr-marks`)
+telling agents when to mark: always for reports and plans written for the person, for tweakable
+values when asked or when the agent expects the person to tune them
+(one mark per block of related constants).
+
 **Other clicks.** Home in the nav goes back to Home. New session opens the New session menu
 (250×512 popup). Agents opens an Agents dialog (420×560). Search opens the picker: go to any
 tab, space or agent, with each space shown as the resting alien. The gear opens Settings, with
@@ -142,7 +182,9 @@ dialog; Files and Changes open, switch or close the side panel. Right-clicking a
 the terminal menu.
 
 **Keys** (`layout:midnight`): `ctrl-shift-h` Home, `ctrl-shift-j` Work, `ctrl-shift-b` sidebar
-rail, `ctrl-shift-k` picker, `ctrl-shift-s` Files panel, `ctrl-shift-d` Changes panel.
+rail, `ctrl-shift-k` picker, `ctrl-shift-m` Files panel (and the keyboard in its filter),
+`ctrl-shift-i` Changes panel. `mod:midnight-files`: `ctrl-s` save. In the palette: "Files: find
+a file" and "Files: open the newest pinned or marked file".
 Menus show shortcuts as "Ctrl Shift T" (the word "Shift", not ⇧) on Windows and Linux.
 
 ## Built from
@@ -165,7 +207,7 @@ root (column, canvas)
 │  │  ├─ work  block {tab:"active", pane:{background, border 1, focus = border, radius 12, gap 8, lone:true}}, padding [10,6]
 │  │  └─ home  block midnight-home, background #06070b
 │  └─ panel  column 368px (280..900), hidden, padding [10,6]
-│     └─ panel-body  stack: files (mod files), changes (mod changes)
+│     └─ panel-body  stack: files (mod midnight-files), changes (mod changes)
 └─ status     block 26px  midnight-status
 ```
 
@@ -188,6 +230,18 @@ root (column, canvas)
   sends `midnight-home.focus` when Home appears. It takes the `toggle-files`,
   `toggle-changes` and `toggle-sidebar` key commands (it is always shown; Herdr delivers mod
   commands only to shown copies) and forwards the rail toggle as `midnight-sidebar.toggle`.
+- `midnight-files`: the Files panel (`focusable`). It keeps the open file in one
+  `EditorState` (`set_value` on reload; a new state blanks the view for about a second),
+  watches the file's folder with `watchFolder` plus a 3 s check, and refreshes change times
+  and the tree every 10 s while the window is focused. Commands from `nextCommand()`: `focus`,
+  `save`, `open-top` (also palette entries in `mod.json`). `link.js` is its terminal link handler
+  for text and code files: it sets shared `midnight-files.open` and shows the panel.
+  Pins and open times are in `<app home>/midnight-files/state.json` (per repo root), marks in
+  `marks.json` (keys: absolute paths, `/`, upper-case drive letter); `mark.py` writes it with a
+  lock file and an atomic replace. Icons are Lucide copies.
+  `midnight-status` reads `marks.json` with `watchFolder` for the new-marks dot (seen times
+  per folder in `localStorage` `midnight.filesSeen`) and sets shared `midnight-files.focus`
+  on `ctrl-shift-m`.
 - `midnight-titlebar`: the top bar and window buttons (Herdr's `mods/tabs/win-*.svg`).
 - `midnight-agents`, `midnight-machines`: the Home prompt's two popups; they write shared
   `midnight.agent` and `midnight.machine`.
@@ -199,7 +253,7 @@ root (column, canvas)
 
 **Shared state:** `midnight.usage` (percentages and reset times only), `midnight.pomo`,
 `midnight.agent`, `midnight.machine`, `midnight.tabHints` (start text per tab),
-`midnight.pendingHint`, `midnight.rail.width`. The sidebar keeps its folds and filter in
+`midnight.pendingHint`, `midnight.rail.width`, `midnight-files.open`, `midnight-files.focus`. The sidebar keeps its folds and filter in
 `localStorage`.
 
 **Herdr functions and commands:** `spaces`, `agents`, `panes`, `machines`, `layout`, `focused`,
@@ -212,14 +266,18 @@ root (column, canvas)
 **Network and files:** the footer reads `~/.claude/.credentials.json` (the `claudeAiOauth`
 token) on every fetch and calls `GET https://api.anthropic.com/api/oauth/usage` with
 `anthropic-beta: oauth-2025-04-20`. The token is never stored. Nothing else leaves the machine.
+The Files panel runs `git` (`rev-parse`, `ls-files`, `status`) and, without git, PowerShell
+(Windows) or `sh`/`find` to list folders, on the space's machine. It reads and writes the
+files you open and save, and its own state under `<app home>/midnight-files/`.
 
 **Outside `layouts/` and `mods/`:** `themes/midnight.json`; `pixel-icons/claude-square.svg` (a
 plain `#dc6938` square, 10 px in a 14 px box) set in `programs.json` as Claude's icon
 (`"tint": false`); `keys.json`'s `layout:midnight` section.
 
-**Art:** every pixel drawing is the author's own (Aseprite). Icons not in the mods' folders
-are Herdr's shipped ones (`mods/workspace-chrome/*.svg`, `mods/files/file.svg`,
-`mods/pane/close.svg`, `mods/tabs/win-*.svg`).
+**Art:** every pixel drawing is the author's own (Aseprite). UI icons in the mods' folders
+are Lucide copies (`lucide-*.svg` and the Files panel's icons, ISC, with `LICENSE-Lucide.txt`).
+Icons not in the mods' folders are Herdr's shipped ones (`mods/workspace-chrome/*.svg`,
+`mods/files/file.svg`, `mods/pane/close.svg`, `mods/tabs/win-*.svg`).
 
 ## Watch out
 
@@ -243,19 +301,25 @@ are Herdr's shipped ones (`mods/workspace-chrome/*.svg`, `mods/files/file.svg`,
   the build script. Draw the workspace alien on a 12×12 grid and the Home creature on 24×24,
   every animation starting and ending on frame 1.
 - **Keys:** the `terminal` section of `keys.json` beats `layout:midnight`, so a layout key must not
-  be one the terminal section binds. Files sits on `ctrl-shift-s` because Herdr's default
-  `terminal` section keeps `ctrl-shift-f` for terminal search.
+  be one the terminal section binds. Files sits on `ctrl-shift-m` (marks), not `ctrl-shift-f`,
+  because Herdr's default `terminal` section keeps that for terminal search. Changes sits on
+  `ctrl-shift-i` (inspect): Herdr has no default key for either panel, and a shifted punctuation
+  key (`ctrl-shift-,`) arrives as a different character on other keyboard layouts.
 - **The usage endpoint is undocumented** and may change. Without Claude Code signed in, the
   bars stay empty and their tooltip says why.
 - **The rail hides the session list and usage bars.** The focus timer can't open there.
 - **The copied mods** (`picker`, `agents`, `menu`, `new-menu`) won't follow Herdr's updates to
   the originals. Re-copy them and reapply the small changes listed above.
+- **Files panel:** never call `cx.notify()` while rendering (defer with `cx.timer.after(0, …)`).
+  The editor can't highlight a line, so a mark jump selects it. Write `mod.json` before
+  `main.js` in a new mod folder, or Herdr docks the folder into the layout first.
+- **The new-marks dot is local only:** marks are local paths, so remote spaces get no dot.
 - **UI font:** the layout doesn't set `ui_font`, so panels use the person's setting (Geist by
   default). The screenshots use Cascadia Code.
 
 ## Done when
 
-- `herdr-app check` passes for each of the ten `midnight-*` mods, and `layout.error` is absent
+- `herdr-app check` passes for each of the eleven `midnight-*` mods, and `layout.error` is absent
   after `layout.switch {"name": "midnight"}`.
 - The app opens on Home: Silkscreen greeting, alien, twinkling stars, a dot burst; a shooting
   star within ~12 s; the alien plays an animation within ~16 s.
@@ -264,8 +328,13 @@ are Herdr's shipped ones (`mods/workspace-chrome/*.svg`, `mods/files/file.svg`,
 - While that agent works, its workspace alien animates and the session shows the spinner. When
   it finishes unseen, the session star turns `#8fd18f` and the status line says "1 need attention".
 - The fold button and `ctrl-shift-b` switch between the 268 px sidebar and the 56 px rail, and back.
-- Files and Changes in the status line (and `ctrl-shift-s` / `ctrl-shift-d` with the keys
+- Files and Changes in the status line (and `ctrl-shift-m` / `ctrl-shift-i` with the keys
   above) open, switch and close the side panel.
+- `python mods/midnight-files/mark.py add README.md --note "Read me" --color read` in a repo
+  puts an `accent` dot after Files in the status line; `ctrl-shift-m` shows README.md at the top
+  of Pinned & marked with its note, and the dot goes away.
+- Opening a file, typing and pressing Ctrl+S saves it; changing it on disk meanwhile shows the
+  Reload/Overwrite banner instead. Ctrl+click `path/to/file.py:12` in a terminal opens it at line 12.
 - With Claude Code signed in, both usage bars show a percentage and reset time within a minute.
 - The clock opens the timer, the footer grows to 212 px, and clicking the ring counts down.
 - On Windows and Linux the top-right buttons minimize, maximize/restore and close the window.

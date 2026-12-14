@@ -4,9 +4,36 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { checking, spaces, agents, theme, run, layout, openOverlay, nextCommand } from "herdr";
+import {
+  checking, spaces, agents, theme, run, layout, openOverlay, nextCommand, setShared,
+  focused, panes, exec, readTextFile, watchFolder, appHome, window,
+} from "herdr";
+import * as fs from "fs/promises";
 
 const I = (name) => `mods/workspace-chrome/${name}.svg`;
+
+// ---- new marks in the Files panel (midnight-files) --------------------------------
+// mark.py writes <app home>/midnight-files/marks.json: { "<abs path>": [{ ts, ... }] }.
+// Paths: forward slashes, upper-case drive letter, as midnight-files keys them.
+function norm(p) {
+  if (!p) return p;
+  let s = String(p).replace(/\\/g, "/");
+  if (/^[a-z]:/.test(s)) s = s[0].toUpperCase() + s.slice(1);
+  return s.length > 3 ? s.replace(/\/+$/, "") : s;
+}
+const MARKS_DIR = () => norm(appHome()) + "/midnight-files";
+const SEEN_KEY = "midnight.filesSeen";
+function under(root, abs) {
+  const r = root.endsWith("/") ? root : root + "/";
+  return window()?.platform === "linux" ? abs.startsWith(r) : abs.toLowerCase().startsWith(r.toLowerCase());
+}
+// The folder the Files panel shows: the focused terminal's folder, like midnight-files.
+function location() {
+  const space = spaces().find((s) => s.active), f = focused();
+  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
+  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -19,7 +46,16 @@ function find(node, id) {
 
 export default class MidnightStatus extends View {
   init(_props, cx) {
+    this.marks = {};
+    this.root = null;      // the Files panel's root folder (git top or cwd), local only
+    // Newest mark time seen per root; roots never shown count from the first run.
+    try { this.seen = JSON.parse(localStorage.getItem(SEEN_KEY)); } catch {}
+    if (!this.seen?.roots) {
+      this.seen = { since: Date.now(), roots: {} };
+      localStorage.setItem(SEEN_KEY, JSON.stringify(this.seen));
+    }
     if (checking()) return;
+    this.watchMarks(cx);
     // Open on Home rather than the last terminal. The layout remembers the
     // stack's last child, so pick Home once per app start; this bar is always
     // on screen, unlike Home itself, so it does it.
@@ -42,6 +78,8 @@ export default class MidnightStatus extends View {
           } else {
             run("layout.select", { stack: "panel-body", child: panelId });
             run("layout.show", { id: "panel" });
+            // Opened by key: put the keyboard in midnight-files' filter box.
+            if (panelId === "files") setShared("midnight-files.focus", Date.now());
           }
           continue;
         }
@@ -55,8 +93,64 @@ export default class MidnightStatus extends View {
     });
   }
 
+  watchMarks(cx) {
+    cx.spawn(async (cx) => {
+      await fs.mkdir(MARKS_DIR(), { recursive: true }).catch(() => {});
+      for (;;) {
+        const text = await readTextFile(MARKS_DIR() + "/marks.json").catch(() => null);
+        try { this.marks = text ? JSON.parse(text) ?? {} : {}; } catch { /* mid-write: keep the last */ }
+        cx.notify();
+        try {
+          this.marksWatch = watchFolder(MARKS_DIR());
+          if (!(await this.marksWatch).length) return; // cancelled
+        } catch { await cx.sleep(5000); }
+      }
+    });
+  }
+
+  close() { this.marksWatch?.cancel(); }
+
+  // Follow the focused folder to its git top, as the Files panel does.
+  syncRoot(cx) {
+    const { cwd, on } = location();
+    const key = JSON.stringify([on, norm(cwd)]);
+    if (key === this.rootKey) return;
+    this.rootKey = key;
+    this.root = null;
+    if (!cwd || on) return; // marks are local paths: remote spaces get no dot
+    cx.spawn(async (cx) => {
+      const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd }).catch(() => null);
+      if (this.rootKey !== key) return;
+      this.root = norm(top?.code === 0 ? top.stdout.trim() : cwd);
+      cx.notify();
+    });
+  }
+
+  // Newest mark under root (0 if none).
+  latestMark(root) {
+    let latest = 0;
+    for (const [abs, list] of Object.entries(this.marks)) {
+      if (!Array.isArray(list) || !under(root, abs)) continue;
+      for (const m of list) latest = Math.max(latest, m?.ts ?? 0);
+    }
+    return latest;
+  }
+
+  // True while marks newer than the last look wait under the panel's root.
+  // Showing the Files panel counts as looking.
+  unseenMarks(filesShown) {
+    if (!this.root) return false;
+    const latest = this.latestMark(this.root);
+    const seen = this.seen.roots[this.root] ?? this.seen.since;
+    if (latest <= seen) return false;
+    if (!filesShown) return true;
+    this.seen.roots[this.root] = latest;
+    localStorage.setItem(SEEN_KEY, JSON.stringify(this.seen));
+    return false;
+  }
+
   // A side panel toggle: Files or Changes, as a quiet word here.
-  panel(t, id, label, icon, open, active) {
+  panel(t, id, label, icon, open, active, dot) {
     return h_flex()
       .id(`status-${id}`)
       .h_full()
@@ -79,11 +173,14 @@ export default class MidnightStatus extends View {
         run("layout.show", { id: "panel" });
       })
       .child(svg(icon).size(12).flex_none().text_color(t.dim))
-      .child(div().child(label));
+      .child(div().child(label))
+      .when(Boolean(dot), (el) => el.tooltip(`${label} panel · new marks`)
+        .child(div().size(5).flex_none().rounded_full().bg(t.accent)));
   }
 
-  render() {
+  render(cx) {
     const t = theme();
+    if (!checking()) this.syncRoot(cx);
     const space = spaces().find((s) => s.active);
     const list = agents();
     const needs = list.filter((a) => a.status === "blocked" || a.status === "done").length;
@@ -108,6 +205,8 @@ export default class MidnightStatus extends View {
     const panel = find(root, "panel");
     const body = find(root, "panel-body");
     const open = Boolean(panel && !panel.hidden);
+    const filesShown = open && body?.active === "files";
+    const newMarks = this.unseenMarks(filesShown);
     return h_flex()
       .size_full()
       .px(16)
@@ -132,7 +231,7 @@ export default class MidnightStatus extends View {
         .child(div().font_family("Geist Mono").text_size(10.5).child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`))
         .when(needs > 0, (el) => el.child(div().text_color(t.accent).child(`· ${needs} need attention`))))
       .child(h_flex().flex_none().h(20).rounded(6).border_1().border_color(t.border).overflow_hidden()
-        .child(this.panel(t, "files", "Files", "mods/files/file.svg", open, body?.active === "files"))
+        .child(this.panel(t, "files", "Files", "mods/files/file.svg", open, body?.active === "files", newMarks))
         .child(this.panel(t, "changes", "Changes", "mods/workspace-chrome/git-compare.svg", open, body?.active === "changes")));
   }
 }

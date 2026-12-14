@@ -1,3 +1,5 @@
+// Modified from Herdr's shipped `menu` mod (Apache License 2.0, see LICENSE-Herdr.txt).
+// Changes for Midnight are listed in RECIPE.md.
 // Context menus (Herdr's items). Opened as a popup with
 // props { tab: "pane" | "tab" | "space" | "global", target }.
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];

@@ -2,6 +2,7 @@
   "id": "root",
   "type": "column",
   "terminal_menu": "midnight-menu",
+  "link_handlers": ["midnight-files"],
   "resizable": false,
   "children": [
     {
@@ -154,7 +155,7 @@
                   "id": "files",
                   "type": "block",
                   "content": {
-                    "mod": "files"
+                    "mod": "midnight-files"
                   }
                 },
                 {

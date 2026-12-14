@@ -552,7 +552,7 @@ export default class MidnightHome extends View {
     const canStart = canChoose && (!request.failed || shared("midnight.agent") === "Shell");
     const icon = agent?.icon
       ? (agent.tint ? svg(agent.icon).size(14).flex_none().text_color(t.accent) : image(agent.icon).w(14).h(14).flex_none())
-      : svg(agent || loading ? this.m("autonomy") : I("terminal")).size(14).flex_none().text_color(t.accent);
+      : svg(agent || loading ? this.m("lucide-audio-lines") : I("terminal")).size(14).flex_none().text_color(t.accent);
     const pill = h_flex()
       .id("midnight-agent")
       .h(28)
@@ -606,7 +606,7 @@ export default class MidnightHome extends View {
         .hover((s) => s.opacity(0.88))
         .tooltip(agent ? "Start agent session" : "Start shell session")
         .on_click((_e, cx) => this.submit(cx)))
-      .child(svg(this.m("arrow-up")).size(15).text_color(canStart ? t.solid_foreground : t.dim));
+      .child(svg(this.m("lucide-arrow-up")).size(15).text_color(canStart ? t.solid_foreground : t.dim));
     return v_flex()
       .w_full()
       .max_w(680)

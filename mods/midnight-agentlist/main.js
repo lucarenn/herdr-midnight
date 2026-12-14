@@ -1,3 +1,5 @@
+// Modified from Herdr's shipped `agents` mod (Apache License 2.0, see LICENSE-Herdr.txt).
+// Changes for Midnight are listed in RECIPE.md.
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
 // midnight: a copy of Herdr's shipped `agents` mod (mods/agents, replaced on every start).

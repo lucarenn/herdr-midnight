@@ -1,3 +1,5 @@
+// Modified from Herdr's shipped `new-menu` mod (Apache License 2.0, see LICENSE-Herdr.txt).
+// Changes for Midnight are listed in RECIPE.md.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";

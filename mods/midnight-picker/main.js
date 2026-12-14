@@ -1,3 +1,5 @@
+// Modified from Herdr's shipped `picker` mod (Apache License 2.0, see LICENSE-Herdr.txt).
+// Changes for Midnight are listed in RECIPE.md.
 // Go to a tab. Midnight's copy of Herdr's picker, opened by Search and ctrl-shift-k
 // (popup, at: "top"); each space shows the workspace alien. Spaces with
 // something that needs you come first, quiet spaces (no agent running)
