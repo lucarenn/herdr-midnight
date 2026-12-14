@@ -1,12 +1,6 @@
 # Midnight
 
-A near-black Herdr layout with one rounded sidebar card on the left and rounded terminal
-cards on the right, under a thin top bar and over a quiet status line. Its home screen is a
-night sky: a halftone dot plume that slowly breathes, twinkling stars, a shooting star now and
-then, and a pixel-art alien beside a pixel-font greeting above a prompt box that starts a session.
-The same alien marks every workspace in the sidebar and dances while an agent there is working.
-A side panel on the right lists the files you pinned and the files your agents marked for you,
-and opens them in a small editor.
+A dark and sleek layout from outer space: a dynamic home screen greets you with a night sky of twinkling stars and an animated hand-drawn pixel alien. The Files panel now shows what your agents marked, so you can review or tweak immediately. The sidebar shows your Claude usage and has a focus timer.
 
 ![Midnight](preview.png)
 

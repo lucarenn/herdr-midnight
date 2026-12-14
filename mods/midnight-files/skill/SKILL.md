@@ -1,6 +1,6 @@
 ---
 name: herdr-marks
-description: Mark files and lines for the person in Herdr's Files panel (midnight-files). Use when you write a report, plan or other doc the person should read or make important changes to one, when you add or change values the person will likely tune by hand (colors, sizes, timings, thresholds), and when they ask you to mark such values ("mark the knobs"). Also use to clear marks on files you rewrite.
+description: Mark files and lines for the person in Herdr's Files panel (midnight-files). Use when you write a report, plan or other doc the person should read or make important changes to one, when you add or change values the person will likely tune by hand (colors, sizes, timings, thresholds), when they ask you to mark such values ("mark the knobs"), and whenever the person says they will review or check something you wrote or changed. Also use to clear marks on files you rewrite.
 ---
 
 # Marks for the Files panel
@@ -33,6 +33,8 @@ whole file) again replaces its note. If `$HERDR_APP_HOME` is set, the script use
    to read, and one you made important changes to (new findings, a changed plan,
    a rewritten section; not a typo fix). One whole-file mark, `--color read`, note =
    what it is or what changed ("Benchmark results, 3 configs", "Plan: new step 3").
+   Also mark anything the person says they will review or check (a line mark on
+   the changed part, `--color read`, note "Review …"), even a small edit.
 2. **When the person will likely tune it:** values in code that are a matter of
    taste or trial and error: colors, sizes, spacing, timings, thresholds, weights,
    prompts. Mark them when the person asks ("mark the knobs", "mark what I can
