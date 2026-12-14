@@ -57,7 +57,7 @@ On the **home screen**, you are greeted by the clawdian and a random message eac
 
 ### Credits
 
-- **[Factory](https://github.com/realtonypark/herdr-factory)** by Tony Park: the layout was originally inspired on Factory, but evolved into my own. Parts of the sidebar, home screen, status line and the agent/machine popups come from it. Much love to the original Factory creator.
+- **[Factory](https://github.com/realtonypark/herdr-factory)** by Tony Park: the layout was originally inspired by Factory, but evolved into my own. Parts of the sidebar, home screen, status line and the agent/machine popups come from it. Much love to the original Factory creator.
 - **[Herdr](https://herdr.dev):** the picker, the Agents dialog and the menus are modified copies of Herdr's own mods.
 - **[Lucide](https://lucide.dev):** UI icons.
 - **[Silkscreen](https://github.com/googlefonts/silkscreen)** by Jason Kottke: the pixel font of the home screen greeting.
