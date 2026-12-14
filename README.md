@@ -24,7 +24,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/luc
   <tr>
     <td><img src="assets/file_panel.png" width="256"></td>
     <td>
-      <b>Files panel:</b> agents can now mark files, so you can quickly review something or tweak a variable without searching for the file and opening it elsewhere. Clicking a marker jumps straight to its line in the editor. The panel can also pin and edit files, has a fuzzy file finder and proper Markdown support. For the markers to work, install the skill (<code>mods/midnight-files/skill/</code>), so your agent knows when and how to add them.
+      <b>Files panel:</b> agents can now mark files, so you can quickly review something or tweak a variable without searching for the file and opening it elsewhere. Clicking a marker jumps straight to its line in the editor. The panel can pin and edit files, has a fuzzy file finder and proper Markdown support. For the markers to work, install the skill (<code>mods/midnight-files/skill/</code>), so your agent knows when and how to add them.
     </td>
   </tr>
   <tr>
@@ -38,6 +38,8 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/luc
 </table>
 
 On the **home screen**, you are greeted by the clawdian and a random message each time you open it. It shows a dynamic night sky, with twinkling stars, and the input prompt lets you jump into work right away.
+
+> The usage bars refresh every 5 minutes and need you to be signed in to Claude Code. They read your login from `~/.claude/.credentials.json` on every refresh and send it only to `api.anthropic.com`, the same place Claude Code sends it. The token is never saved anywhere else. The endpoint isn't officially documented, so it may break at some point.
 
 ### Hotkeys
 
@@ -53,16 +55,13 @@ On the **home screen**, you are greeted by the clawdian and a random message eac
 
 ---
 
-> The usage bars refresh every 5 minutes and need you to be signed in to Claude Code. They read your login from `~/.claude/.credentials.json` on every refresh and send it only to `api.anthropic.com`, the same place Claude Code sends it. The token is never saved anywhere else. The endpoint isn't officially documented, so it may break at some point.
-
-
 ### Credits
 
-- **[Factory](https://github.com/realtonypark/herdr-factory)** by Tony Park: the layout was originally based on Factory, but evolved into my own. Parts of the sidebar, home screen and status line and the agent and machine popups come from it, shared with Tony's permission. Much love to the original Factory creator.
+- **[Factory](https://github.com/realtonypark/herdr-factory)** by Tony Park: the layout was originally inspired on Factory, but evolved into my own. Parts of the sidebar, home screen, status line and the agent/machine popups come from it. Much love to the original Factory creator.
 - **[Herdr](https://herdr.dev):** the picker, the Agents dialog and the menus are modified copies of Herdr's own mods.
 - **[Lucide](https://lucide.dev):** UI icons.
 - **[Silkscreen](https://github.com/googlefonts/silkscreen)** by Jason Kottke: the pixel font of the home screen greeting.
-- **The clawdian** is my own pixel art, but it's basically fan art of Clawd, the Claude Code mascot. The theme is not related to or endorsed by Anthropic in any way, and I'll remove the art if Anthropic asks.
+- **The clawdian** is my own pixel art, but it's basically fan art of Clawd, the Claude Code mascot. The theme is not related to Anthropic in any way, I'll remove the art if asked.
 
 ### License
 
