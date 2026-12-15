@@ -52,6 +52,9 @@ On the **home screen**, you are greeted by the clawdian and a random message eac
 | `Ctrl+Shift+M` | Files panel |
 | `Ctrl+Shift+I` | Changes panel |
 | `Ctrl+1` … `Ctrl+9` | Jump to a session of the current workspace (the numbers in the sidebar) |
+| `Ctrl+Click` a file path in a terminal | Open it in the Files panel, at its line |
+| `Ctrl+Click` a file or folder in the Files panel | Open it in your system's default app (folders in the file manager) |
+| `Ctrl+Shift+Click` a file or folder in the Files panel | Copy its absolute path |
 
 ---
 

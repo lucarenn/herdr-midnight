@@ -146,8 +146,9 @@ remembered. When a tab is selected some other way while Home is shown, the view 
 Work.
 
 **Files panel.** It shows the focused pane's git repo (its top folder), else the focused
-terminal's folder. The top section holds pinned files, files in pinned folders and marked
-files, newest first (the later of the file's change time and when it was last opened here).
+terminal's folder. The top section holds pinned files and marked files, newest first (the later of the
+file's change time and when it was last opened here), then pinned folders as folded trees,
+subfolders then files, alphabetical like the file tree.
 Pin with the pin button or by right-clicking a row; right-click a folder in the tree to pin
 the folder. Typing in the header fuzzy-filters every file (`git ls-files -co
 --exclude-standard`, else a folder walk, up to 20,000 files); ↑/↓ pick, Enter opens, Esc
@@ -158,6 +159,8 @@ edits, else a banner says "Changed on disk since you opened it." with Reload and
 CRLF files stay CRLF. Files on another machine open read-only. Clicking a line mark opens the
 file, scrolls a dozen lines past the line, selects it and shows the note above the editor.
 The × on a mark removes it. Ctrl+click a file path in a terminal to open it here, at its line.
+Ctrl+click a row in the panel to open it in the system's default app (a folder in the file
+manager); Ctrl+Shift+click copies its absolute path (backslashes on Windows).
 Opening the Files panel clears the status line's dot for that folder.
 
 **Marks.** Agents mark files with `mods/midnight-files/mark.py` (`add <file> [--line N] --note

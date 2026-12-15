@@ -8,7 +8,7 @@ import {
   window, appHome, checking, shared, setShared, nextCommand, notify,
 } from "herdr";
 import * as fs from "fs/promises";
-import { IMAGE, openExternal } from "./opener.js";
+import { IMAGE, openExternal, openWith } from "./opener.js";
 
 const ICON = (name) => `mods/midnight-files/${name}.svg`;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", markdown: "md", py: "python", pyw: "python" };
@@ -611,13 +611,27 @@ export default class MidnightFiles extends View {
       .child(svg(ICON(pinned ? "pin" : "pin")).size(12).text_color(pinned ? t.ansi5 : t.dim));
   }
 
-  // Ctrl+click a row: copy its absolute path (backslashes on Windows). False on a plain click.
-  copyPath(e, abs, cx) {
+  // Ctrl+click a row: open it outside Herdr, in the program config.json's "open" names for
+  // its extension ({"open": {"md": ["markpad"]}}), else the OS default app (folders: the
+  // file manager). Ctrl+Shift+click: copy its absolute path (backslashes on Windows).
+  // Remote files can't open here, so they copy too. False on a plain click.
+  ctrlClick(e, abs, cx) {
     if (!e.modifiers.control) return false;
     cx.stop_propagation();
-    const path = !this.ctx.on && window()?.platform === "windows" ? abs.replace(/\//g, "\\") : abs;
-    cx.write_to_clipboard(path);
-    notify({ title: "Path copied", body: path, level: "success" });
+    const local = !this.ctx.on;
+    const path = local && window()?.platform === "windows" ? abs.replace(/\//g, "\\") : abs;
+    if (e.modifiers.shift || !local) {
+      cx.write_to_clipboard(path);
+      notify({ title: "Path copied", body: path, level: "success" });
+      return true;
+    }
+    cx.spawn(async () => {
+      const ext = /\.([^./]+)$/.exec(abs)?.[1]?.toLowerCase();
+      const program = ext ? (await readJson(DATA() + "/config.json")).data?.open?.[ext] : null;
+      const argv = typeof program === "string" ? [program] : program;
+      if (Array.isArray(argv) && argv.length && argv.every((a) => typeof a === "string")) await openWith(argv, path);
+      else await openExternal(path);
+    });
     return true;
   }
 
@@ -627,7 +641,7 @@ export default class MidnightFiles extends View {
       .hover((s) => s.bg(t.hover))
       .when(this.doc?.path === abs, (el) => el.bg(t.selected))
       .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-      .on_click((e, cx) => this.copyPath(e, abs, cx) || (IMAGE.test(rel) && !this.ctx.on ? openExternal(abs) : this.open(abs, cx)))
+      .on_click((e, cx) => this.ctrlClick(e, abs, cx) || (IMAGE.test(rel) && !this.ctx.on ? openExternal(abs) : this.open(abs, cx)))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel, cx); })
       .child(dot ? div().size(8).mx(3).flex_none().rounded(4).bg(dot) : svg(ICON(MD.test(rel) ? "file-text" : "file")).size(14).flex_none().text_color(t.muted))
       .child(div().flex_1().min_w(0).truncate().child(label ?? base(rel)))
@@ -686,7 +700,7 @@ export default class MidnightFiles extends View {
     return h_flex().id(id).h(28).mt(mt).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-      .on_click((e, cx) => this.copyPath(e, join(this.ctx.root, path.slice(0, -1)), cx) || this.toggleExpanded(path, cx))
+      .on_click((e, cx) => this.ctrlClick(e, join(this.ctx.root, path.slice(0, -1)), cx) || this.toggleExpanded(path, cx))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(path, cx); })
       .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(12).flex_none().text_color(t.dim))
       .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
@@ -725,7 +739,7 @@ export default class MidnightFiles extends View {
       out.push(h_flex().id(id).h(28).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-        .on_click((e, cx) => this.copyPath(e, join(this.ctx.root, rel), cx) || this.toggleFolder(rel, cx))
+        .on_click((e, cx) => this.ctrlClick(e, join(this.ctx.root, rel), cx) || this.toggleFolder(rel, cx))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel + "/", cx); })
         .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(12).flex_none().text_color(t.dim))
         .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
