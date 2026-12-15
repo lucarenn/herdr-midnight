@@ -611,13 +611,23 @@ export default class MidnightFiles extends View {
       .child(svg(ICON(pinned ? "pin" : "pin")).size(12).text_color(pinned ? t.ansi5 : t.dim));
   }
 
+  // Ctrl+click a row: copy its absolute path (backslashes on Windows). False on a plain click.
+  copyPath(e, abs, cx) {
+    if (!e.modifiers.control) return false;
+    cx.stop_propagation();
+    const path = !this.ctx.on && window()?.platform === "windows" ? abs.replace(/\//g, "\\") : abs;
+    cx.write_to_clipboard(path);
+    notify({ title: "Path copied", body: path, level: "success" });
+    return true;
+  }
+
   fileRow(rel, t, { depth = 0, label, sub, dot, idPrefix = "f" } = {}) {
     const abs = join(this.ctx.root, rel), id = `${idPrefix}-${rel}`, hovered = this.hover === id;
     return h_flex().id(id).h(28).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .when(this.doc?.path === abs, (el) => el.bg(t.selected))
       .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-      .on_click((_e, cx) => IMAGE.test(rel) && !this.ctx.on ? openExternal(abs) : this.open(abs, cx))
+      .on_click((e, cx) => this.copyPath(e, abs, cx) || (IMAGE.test(rel) && !this.ctx.on ? openExternal(abs) : this.open(abs, cx)))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel, cx); })
       .child(dot ? div().size(8).mx(3).flex_none().rounded(4).bg(dot) : svg(ICON(MD.test(rel) ? "file-text" : "file")).size(14).flex_none().text_color(t.muted))
       .child(div().flex_1().min_w(0).truncate().child(label ?? base(rel)))
@@ -676,7 +686,7 @@ export default class MidnightFiles extends View {
     return h_flex().id(id).h(28).mt(mt).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-      .on_click((_e, cx) => this.toggleExpanded(path, cx))
+      .on_click((e, cx) => this.copyPath(e, join(this.ctx.root, path.slice(0, -1)), cx) || this.toggleExpanded(path, cx))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(path, cx); })
       .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(12).flex_none().text_color(t.dim))
       .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
@@ -684,7 +694,8 @@ export default class MidnightFiles extends View {
       .child(this.pinButton(`${id}-pin`, path, t, pinned || hovered));
   }
 
-  // The files under a pinned folder as a tree: subfolders first (folded until opened), then files.
+  // The files under a pinned folder as a tree: subfolders first (folded until opened), then files,
+  // both alphabetical like the file tree.
   pinnedTree(prefix, files, depth, out, t) {
     const subs = new Set(), here = [];
     for (const f of files) {
@@ -696,7 +707,7 @@ export default class MidnightFiles extends View {
       out.push(this.folderRow(sub, base(sub.slice(0, -1)), depth, open, t));
       if (open) this.pinnedTree(sub, files.filter((f) => f.startsWith(sub)), depth + 1, out, t);
     }
-    here.sort((a, b) => this.recency(b) - this.recency(a) || a.localeCompare(b));
+    here.sort((a, b) => a.localeCompare(b));
     for (const rel of here) out.push(this.fileRow(rel, t, { depth, idPrefix: "pff" }));
   }
 
@@ -714,7 +725,7 @@ export default class MidnightFiles extends View {
       out.push(h_flex().id(id).h(28).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-        .on_click((_e, cx) => this.toggleFolder(rel, cx))
+        .on_click((e, cx) => this.copyPath(e, join(this.ctx.root, rel), cx) || this.toggleFolder(rel, cx))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel + "/", cx); })
         .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(12).flex_none().text_color(t.dim))
         .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
