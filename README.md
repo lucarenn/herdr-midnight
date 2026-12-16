@@ -70,5 +70,5 @@ On the **home screen**, you are greeted by the clawdian and a random message eac
 
 - Code: [MIT](LICENSE)
 - Pixel art (the clawdian, its animations, the images in `assets/`): [CC BY-NC-ND 4.0](LICENSE-ART.md). Use it with the theme, but don't sell it, edit it or reuse it elsewhere.
-- The Herdr copies (`midnight-picker`, `midnight-agentlist`, `midnight-menu`, `midnight-newmenu`): Apache 2.0, see `LICENSE-Herdr.txt` in each folder.
+- The Herdr copies (`midnight-picker`, `midnight-agentlist`, `midnight-menu`, `midnight-newmenu`, `midnight-changes`): Apache 2.0, see `LICENSE-Herdr.txt` in each folder.
 - Lucide icons: ISC. Silkscreen: SIL Open Font License 1.1. Their license files sit next to them.

@@ -35,8 +35,8 @@ These parts are under their own licenses and are NOT covered by the MIT license:
 
 - The pixel art (the clawdian alien, its animations, and the app icon), including
   the frame data generated from it: see LICENSE-ART.md.
-- midnight-picker, midnight-agentlist, midnight-menu and midnight-newmenu are
-  modified copies of Herdr's shipped mods, under the Apache License 2.0: see
+- midnight-picker, midnight-agentlist, midnight-menu, midnight-newmenu and
+  midnight-changes are modified copies of Herdr's shipped mods, under the Apache License 2.0: see
   LICENSE-Herdr.txt in each of those folders.
 - Lucide icons (lucide-*.svg and the Files panel's icons): ISC, see
   LICENSE-Lucide.txt beside them.

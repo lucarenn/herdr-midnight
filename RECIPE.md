@@ -53,7 +53,8 @@ Top to bottom, the window is a column on `canvas` `#050505`, with no system titl
       while unsaved, Edit/Preview for Markdown, Revert and Save while unsaved, pin), the folder
       path in 11 px `dim`, then the editor (terminal font, soft wrap, line numbers, theme
       ANSI syntax colours) or the rendered Markdown.
-    - *Changes*: Herdr's own `changes` mod.
+    - *Changes*: Herdr's `changes` view (changed files, diff, commit message and Commit) with a
+      Push button beside Commit.
 - **Status line** (26 px, `canvas`, Geist Mono 10.5 px `dim`): on the left the machine (monitor
   or server icon, "This computer") and the branch; on the right a 5 px dot with
   "N agents · N need attention", then a bordered Files | Changes toggle. Files gets an
@@ -204,7 +205,7 @@ root (column, canvas)
 │  │  ├─ work  block {tab:"active", pane:{background, border 1, focus = border, radius 12, gap 8, lone:true}}, padding [10,6]
 │  │  └─ home  block midnight-home, background #06070b
 │  └─ panel  column 368px (280..900), hidden, padding [10,6]
-│     └─ panel-body  stack: files (mod midnight-files), changes (mod changes)
+│     └─ panel-body  stack: files (mod midnight-files), changes (mod midnight-changes)
 └─ status     block 26px  midnight-status
 ```
 
@@ -247,6 +248,9 @@ root (column, canvas)
   full rows as an overlay even when the sidebar is a rail, and its sort menu reopens itself.
 - `midnight-newmenu`, `midnight-menu`: copies of Herdr's `new-menu` and `menu`, changed only to
   write "Shift" instead of ⇧.
+- `midnight-changes`: a copy of Herdr's `changes` (the right panel's Changes view) with a Push
+  button beside Commit: `Push ↑N` when the branch is ahead of its upstream, `Publish`
+  (`git push -u origin <branch>`) when it has none, greyed when there's nothing to push.
 
 **Shared state:** `midnight.usage` (percentages and reset times only), `midnight.pomo`,
 `midnight.agent`, `midnight.machine`, `midnight.tabHints` (start text per tab),
@@ -305,7 +309,7 @@ Icons not in the mods' folders are Herdr's shipped ones (`mods/workspace-chrome/
 - **The usage endpoint is undocumented** and may change. Without Claude Code signed in, the
   bars stay empty and their tooltip says why.
 - **The rail hides the session list and usage bars.** The focus timer can't open there.
-- **The copied mods** (`picker`, `agents`, `menu`, `new-menu`) won't follow Herdr's updates to
+- **The copied mods** (`picker`, `agents`, `menu`, `new-menu`, `changes`) won't follow Herdr's updates to
   the originals. Re-copy them and reapply the small changes listed above.
 - **Files panel:** never call `cx.notify()` while rendering (defer with `cx.timer.after(0, …)`).
   The editor can't highlight a line, so a mark jump selects it. Write `mod.json` before
