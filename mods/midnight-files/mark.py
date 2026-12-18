@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Mark files and lines for the person in Herdr's midnight-files panel.
 
-  python mark.py add <file> [--line N] --note "what it does" [--color tweak|read|warn] [--by NAME]
+  python mark.py add <file> [--line N] --note "what it does" [--tag "Keyword"]
+                                  [--color tweak|read|warn] [--by NAME]
   python mark.py clear <file>          remove every mark on a file
   python mark.py remove <id>           remove one mark
   python mark.py list [folder]         show marks (under a folder, if given)
 
 A mark without --line marks the whole file (a report to read). With --line, the
 line's text is saved as an anchor so the panel can find it again after edits.
+Once the person has clicked all of a file's marks, the file shows a bookmark with
+the tag (1-3 words; without one, the start of the note).
 Marks live in <herdr-app home>/midnight-files/marks.json; stdlib only.
 """
 import argparse
@@ -94,6 +97,8 @@ def cmd_add(a) -> None:
         sys.exit(f"mark.py: no such file: {path}")
     mark = {"id": uuid.uuid4().hex[:8], "note": a.note.strip(), "color": a.color,
             "by": a.by, "ts": int(time.time() * 1000)}
+    if a.tag and a.tag.strip():
+        mark["tag"] = a.tag.strip()
     if a.line is not None:
         with open(path, encoding="utf-8", errors="replace") as f:
             lines = f.read().splitlines()
@@ -104,8 +109,9 @@ def cmd_add(a) -> None:
     with Lock():
         data = load()
         marks = data.setdefault(path, [])
-        # Same line (or whole file) marked again: replace the old note.
-        marks[:] = [m for m in marks if m.get("line") != mark.get("line")]
+        # Same line (or whole file) marked again: replace the old note. Marks the
+        # person has already seen make way for the new ones.
+        marks[:] = [m for m in marks if m.get("line") != mark.get("line") and not m.get("seen")]
         marks.append(mark)
         save(data)
     where = f":{a.line}" if a.line else ""
@@ -140,7 +146,8 @@ def cmd_list(a) -> None:
             continue
         for m in sorted(marks, key=lambda m: m.get("line") or 0):
             where = f":{m['line']}" if m.get("line") else ""
-            print(f"{m['id']}  {path}{where}  [{m.get('color')}]  {m.get('note')}")
+            seen = " (seen)" if m.get("seen") else ""
+            print(f"{m['id']}  {path}{where}  [{m.get('color')}]{seen}  {m.get('note')}")
 
 
 def main() -> None:
@@ -150,6 +157,7 @@ def main() -> None:
     add.add_argument("file")
     add.add_argument("--line", type=int)
     add.add_argument("--note", required=True)
+    add.add_argument("--tag", help="what changed, in 1-3 words: the file's bookmark once seen")
     add.add_argument("--color", choices=COLORS, default="tweak")
     add.add_argument("--by", default=os.environ.get("HERDR_AGENT", "agent"))
     add.set_defaults(fn=cmd_add)

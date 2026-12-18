@@ -8,7 +8,9 @@ description: Mark files and lines for the person in Herdr's Files panel (midnigh
 The person runs Herdr with the `midnight-files` side panel (Ctrl+Shift+M). Its top
 section lists pinned files and the files you mark, each with your note; line marks
 jump straight to the line in an editor where the person changes values by hand.
-Marks stay until the person dismisses them, so keep them few and useful.
+A line mark goes away once the person clicks it. When all of a file's marks have been
+seen, the file stays in the list with a colored bookmark showing your `--tag`, until
+the person removes it. Keep marks few and useful.
 
 The point is that the person finds the work you did fast, without asking you
 where it is each time. Mark on your own whenever the rules below apply; don't
@@ -18,7 +20,7 @@ Script (stdlib Python; works from bash and PowerShell):
 
 ```sh
 M="$HOME/.config/herdr-app/mods/midnight-files/mark.py"
-python "$M" add <file> --note "<what to read or tweak>" [--line N] [--color tweak|read|warn]
+python "$M" add <file> --note "<what to read or tweak>" --tag "<keyword>" [--line N] [--color tweak|read|warn]
 python "$M" clear <file>     # all marks on a file
 python "$M" remove <id>      # one mark (ids from `list`)
 python "$M" list [folder]
@@ -53,6 +55,8 @@ Don't mark every file you touched; the panel's tree and git already show that.
   The panel follows the line if text above it changes later.
 - Note: what the value does and a sensible range or the current choice, in a few
   words: "Glow radius px (4-16)", "Fade-in ms; lower = snappier".
+- Tag: 1-3 words (under ~20 characters) saying what changed in the file: "Card sizing",
+  "Benchmark results". Give every mark you add to one file the same tag.
 - Group related values next to each other in the code when you can (a block of
   constants at the top of the file). One mark on the first line of such a block is
   enough, with a note for the whole group ("Player movement tuning"); mark single

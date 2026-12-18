@@ -13,6 +13,7 @@ import { IMAGE, openExternal, openWith } from "./opener.js";
 const ICON = (name) => `mods/midnight-files/${name}.svg`;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", markdown: "md", py: "python", pyw: "python" };
 const PINNED_FOLDER = 200, PER_FOLDER = 500, TOTAL = 5000, FILE_LIST = 20000, MAX_TEXT = 1024 * 1024;
+const DRAG_START = 5; // px the pointer moves before a press becomes a drag
 const MD = /\.(md|markdown|mdx)$/i;
 
 // ---- paths -------------------------------------------------------------------
@@ -127,6 +128,15 @@ async function updateJson(path, change) {
 
 const MARK_COLOR = (t, c) => c === "read" ? t.ansi4 : c === "warn" ? t.blocked : t.ansi5;
 
+// A reviewed file's bookmark: the agent's tag (the whole-file mark's, else the newest), or the start of a note.
+function bookmarkOf(marks) {
+  const whole = marks.find((m) => !m.line);
+  const tagged = whole?.tag ? whole : [...marks].sort((a, b) => b.ts - a.ts).find((m) => m.tag);
+  const main = whole ?? tagged ?? marks[0];
+  const label = tagged?.tag || (main.note ?? "").split(/[:;,(]|\.\s/)[0].trim() || "Reviewed";
+  return { label, color: main.color, notes: marks.map((m) => m.note).filter(Boolean).join(" · ") };
+}
+
 // Where a line mark is now: its anchor text near the saved line, else the saved line.
 function resolveLine(lines, mark) {
   if (!mark.line) return null;
@@ -141,7 +151,7 @@ function resolveLine(lines, mark) {
 
 export default class MidnightFiles extends View {
   init(_props, cx) {
-    this.state = { pins: {}, opened: {}, expanded: {} };
+    this.state = { pins: {}, opened: {}, expanded: {}, order: {} };
     this.folderFiles = {};    // pinned folder -> its files (relative to root), listed directly
     this.marks = {};
     this.ctx = null;          // { key, cwd, on, root, git }
@@ -150,6 +160,8 @@ export default class MidnightFiles extends View {
     this.treeOpen = false;
     this.entries = new Map(); this.folders = new Set(); this.gitMarks = {};
     this.hover = null;
+    this.drag = null;         // a pressed top row: { key, from, active, over, after }
+    this.dragged = false;     // the last press ended as a drag: its click doesn't count
     this.doc = null;          // the open file
     this.query = "";
     this.input = InputState.new({ placeholder: "Find a file…" });
@@ -189,7 +201,7 @@ export default class MidnightFiles extends View {
   // ---- data -----------------------------------------------------------------------
   async loadData() {
     const [s, m] = await Promise.all([readJson(DATA() + "/state.json"), readJson(DATA() + "/marks.json")]);
-    this.state = { pins: s.data.pins ?? {}, opened: s.data.opened ?? {}, expanded: s.data.expanded ?? {} };
+    this.state = { pins: s.data.pins ?? {}, opened: s.data.opened ?? {}, expanded: s.data.expanded ?? {}, order: s.data.order ?? {} };
     this.marks = m.data ?? {};
   }
 
@@ -216,6 +228,7 @@ export default class MidnightFiles extends View {
     updateJson(DATA() + "/state.json", () => snapshot).catch((e) => notify({ title: "Files", body: String(e), level: "error" }));
   }
 
+  isMarked(rel) { return Boolean(this.marks[join(this.ctx.root, rel)]?.length); }
   pins() { return this.ctx ? this.state.pins[this.ctx.root] ?? [] : []; }
   isPinned(rel) { return this.pins().includes(rel); }
   togglePin(rel, cx) {
@@ -231,6 +244,62 @@ export default class MidnightFiles extends View {
     });
     if (rel.endsWith("/")) this.loadPinnedFolders(cx);
     this.refreshTimes(cx);
+    cx.notify();
+  }
+
+  // ---- order of the top section: state.order[root], files and folders ("docs/") mixed --
+  // The saved order, with items it doesn't know yet at the end: files, then folders.
+  // Items that are gone for now (an agent clearing and re-adding its marks) keep their place.
+  withNew(order) {
+    const { files, folders } = this.topFiles(), known = new Set(order);
+    const fresh = [...files, ...folders.map((f) => f.folder)].filter((key) => !known.has(key));
+    return [...order, ...fresh];
+  }
+
+  // Applied to the file's own order, not to a snapshot, so a failed read can't wipe it.
+  updateOrder(change) {
+    const root = this.ctx.root;
+    this.state.order[root] = change(this.state.order[root] ?? []);
+    updateJson(DATA() + "/state.json", (d) => {
+      d.order ??= {};
+      d.order[root] = change(d.order[root] ?? []);
+      return d;
+    }).catch((e) => notify({ title: "Files", body: String(e), level: "error" }));
+  }
+
+  // Give new items a fixed place.
+  settleOrder() {
+    const order = this.state.order[this.ctx.root] ?? [];
+    const next = this.withNew(order);
+    if (next.length > order.length) this.updateOrder((list) => [...list, ...next.filter((key) => !list.includes(key))]);
+  }
+
+  dragOver(key, e, cx) {
+    const d = this.drag;
+    if (!d || e.pressed_button !== "left") return;
+    if (this.isMarked(key) !== this.isMarked(d.key)) return; // marked files stay above pinned ones
+    // Moving within the pressed item is still a click.
+    if (!d.active && (key === d.key || Math.hypot(e.position.x - d.from.x, e.position.y - d.from.y) < DRAG_START)) return;
+    const after = e.local_position.y > e.bounds.height / 2;
+    if (d.active && d.over === key && d.after === after) return;
+    Object.assign(d, { active: true, over: key, after });
+    cx.notify();
+  }
+
+  endDrag(drop, cx) {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    if (!d.active) return;
+    this.dragged = true;
+    if (drop && d.over !== d.key && this.ctx?.root === d.root) {
+      const all = this.withNew(this.state.order[d.root] ?? []).filter((key) => key !== d.key);
+      const at = all.indexOf(d.over);
+      if (at >= 0) {
+        all.splice(at + (d.after ? 1 : 0), 0, d.key);
+        this.updateOrder(() => all);
+      }
+    }
     cx.notify();
   }
 
@@ -267,15 +336,29 @@ export default class MidnightFiles extends View {
     });
   }
 
-  removeMark(abs, id, cx) {
-    const list = this.marks[abs];
-    if (list) this.marks[abs] = list.filter((m) => m.id !== id);
+  updateMarks(change, cx) {
+    change(this.marks);
     cx.notify();
-    updateJson(DATA() + "/marks.json", (d) => {
-      if (d[abs]) d[abs] = d[abs].filter((m) => m.id !== id);
-      if (!d[abs]?.length) delete d[abs];
-      return d;
-    }).catch((e) => notify({ title: "Files", body: String(e), level: "error" }));
+    updateJson(DATA() + "/marks.json", (d) => { change(d); return d; })
+      .catch((e) => notify({ title: "Files", body: String(e), level: "error" }));
+  }
+
+  // Marks stay in marks.json once seen: their row goes, and when all of a file's are
+  // seen the file shows a bookmark instead. mark.py drops seen marks on its next add.
+  seeMarks(abs, which, cx) {
+    const fresh = (m) => !m.seen && which(m);
+    if (!this.marks[abs]?.some(fresh)) return;
+    const now = Date.now();
+    this.updateMarks((d) => { for (const m of d[abs] ?? []) if (fresh(m)) m.seen = now; }, cx);
+  }
+  // A clicked line mark sees only itself; opening the file as a whole sees its whole-file mark.
+  seeOpened(abs, line, mark, cx) { this.seeMarks(abs, (m) => mark ? m.id === mark.id : !line && !m.line, cx); }
+
+  // Takes the file out of the marked section (it stays if it's pinned too).
+  clearMarks(rel, cx) {
+    const abs = join(this.ctx.root, rel);
+    this.updateMarks((d) => { delete d[abs]; }, cx);
+    if (!this.isPinned(rel)) this.updateOrder((list) => list.filter((key) => key !== rel));
   }
 
   // ---- where we are ---------------------------------------------------------------
@@ -342,6 +425,7 @@ export default class MidnightFiles extends View {
 
   refreshTimes(cx) {
     const ctx = this.ctx;
+    if (ctx?.on) this.settleOrder(); // no times for remote files
     if (!ctx || ctx.on || this.timesLoading) return;
     const { files, folders } = this.topFiles();
     // Pinned and marked files and pinned folders: checked for being deleted too.
@@ -360,6 +444,7 @@ export default class MidnightFiles extends View {
           const gone = [...missing].filter((p) => this.missing?.has(p));
           this.missing = missing;
           if (gone.length) this.forget(ctx.root, gone);
+          this.settleOrder();
         }
       } catch {}
       this.timesLoading = false;
@@ -369,8 +454,10 @@ export default class MidnightFiles extends View {
 
   forget(root, gone) {
     const rels = new Set(gone.map((p) => relTo(root, p)));
-    if (this.pins().some((p) => rels.has(p) || rels.has(p.replace(/\/$/, "")))) {
+    const order = this.state.order[root] ?? [];
+    if ([...this.pins(), ...order].some((p) => rels.has(p.replace(/\/$/, "")))) {
       this.saveState((s) => {
+        s.order[root] = order.filter((p) => !rels.has(p.replace(/\/$/, "")));
         s.pins[root] = (s.pins[root] ?? []).filter((p) => !rels.has(p) && !rels.has(p.replace(/\/$/, "")));
         if (!s.pins[root].length) delete s.pins[root];
       });
@@ -426,8 +513,9 @@ export default class MidnightFiles extends View {
   open(abs, cx, line, mark) {
     abs = norm(abs);
     const ctx = this.ctx, on = ctx && relTo(ctx.root, abs) !== null ? ctx.on : null;
-    if (this.doc?.path === abs) { if (line || mark) this.jump(line, mark, cx); return; }
+    if (this.doc?.path === abs) { this.seeOpened(abs, line, mark, cx); if (line || mark) this.jump(line, mark, cx); return; }
     if (this.doc?.dirty) { notify({ title: "Unsaved changes", body: `Save or discard ${base(this.doc.path)} first (Ctrl+S, or Revert).`, level: "warning" }); return; }
+    this.seeOpened(abs, line, mark, cx);
     this.closeDoc();
     // Back from a file lands on the main list, not the old search.
     if (this.query) { this.input.set_value(""); this.query = ""; this.at = 0; }
@@ -590,7 +678,8 @@ export default class MidnightFiles extends View {
     const rel = this.topFiles().files.sort((a, b) => this.recency(b) - this.recency(a))[0];
     if (!rel) return;
     const abs = join(this.ctx.root, rel), marks = this.marks[abs] ?? [];
-    const first = marks.some((m) => !m.line) ? null : [...marks].sort((a, b) => a.line - b.line)[0];
+    const fresh = marks.filter((m) => !m.seen);
+    const first = fresh.some((m) => !m.line) ? null : fresh.sort((a, b) => a.line - b.line)[0];
     this.open(abs, cx, null, first);
   }
 
@@ -625,6 +714,7 @@ export default class MidnightFiles extends View {
       notify({ title: "Path copied", body: path, level: "success" });
       return true;
     }
+    this.seeOpened(abs, null, null, cx);
     cx.spawn(async () => {
       const ext = /\.([^./]+)$/.exec(abs)?.[1]?.toLowerCase();
       const program = ext ? (await readJson(DATA() + "/config.json")).data?.open?.[ext] : null;
@@ -635,77 +725,128 @@ export default class MidnightFiles extends View {
     return true;
   }
 
-  fileRow(rel, t, { depth = 0, label, sub, dot, idPrefix = "f" } = {}) {
+  // Pressing a top row may start a drag; its click then doesn't open or fold anything.
+  draggable(row, key, click) {
+    return row
+      .on_mouse_down("left", (e) => { this.dragged = false; this.drag = { key, root: this.ctx.root, from: e.position, active: false }; })
+      .on_click((e, cx) => { if (!this.dragged && !this.drag?.active) click(e, cx); });
+  }
+
+  // One top item (a file with its marks, a folder with its tree): a drop target.
+  topItem(key, rows, t) {
+    const d = this.drag?.active ? this.drag : null;
+    return v_flex().id(`item-${key}`).relative().flex_none().gap(1)
+      .when(d?.key === key, (el) => el.opacity(0.5))
+      .on_mouse_move((e, cx) => this.dragOver(key, e, cx))
+      .children(rows)
+      .when(d?.over === key && d.key !== key, (el) => {
+        const line = div().absolute().left(0).right(0).h(2).bg(t.accent);
+        return el.child(d.after ? line.bottom(0) : line.top(0));
+      });
+  }
+
+  fileRow(rel, t, { depth = 0, label, sub, dot, bookmark, idPrefix = "f", drag = false, onRemove } = {}) {
     const abs = join(this.ctx.root, rel), id = `${idPrefix}-${rel}`, hovered = this.hover === id;
-    return h_flex().id(id).h(28).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
+    const click = (e, cx) => this.ctrlClick(e, abs, cx) || (IMAGE.test(rel) && !this.ctx.on ? (this.seeOpened(abs, null, null, cx), openExternal(abs)) : this.open(abs, cx));
+    const row = h_flex().id(id).h(28).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .when(this.doc?.path === abs, (el) => el.bg(t.selected))
       .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-      .on_click((e, cx) => this.ctrlClick(e, abs, cx) || (IMAGE.test(rel) && !this.ctx.on ? openExternal(abs) : this.open(abs, cx)))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel, cx); })
       .child(dot ? div().size(8).mx(3).flex_none().rounded(4).bg(dot) : svg(ICON(MD.test(rel) ? "file-text" : "file")).size(14).flex_none().text_color(t.muted))
       .child(div().flex_1().min_w(0).truncate().child(label ?? base(rel)))
       .when(Boolean(sub), (el) => el.child(div().flex_none().max_w(140).truncate().text_size(11).text_color(t.dim).child(sub)))
-      .child(this.pinButton(`${id}-pin`, rel, t, hovered));
+      .child(this.pinButton(`${id}-pin`, rel, t, hovered))
+      .when(Boolean(bookmark), (el) => el.pr(0).child(this.bookmark(`${id}-bm`, bookmark, hovered ? t.hover : t.background, onRemove, t)))
+      .when(Boolean(onRemove) && !bookmark, (el) => el.child(div().id(`${id}-x`).flex_none().p(3).rounded(5).cursor_pointer().hover((s) => s.bg(t.raised))
+        .on_click((_e, cx) => { cx.stop_propagation(); onRemove(cx); })
+        .child(svg(ICON("x")).size(11).text_color(t.dim))));
+    return drag ? this.draggable(row, rel, click) : row.on_click(click);
   }
 
-  markRows(abs, t, out) {
-    const marks = (this.marks[abs] ?? []).filter((m) => m.line).sort((a, b) => a.line - b.line);
+  // A ribbon with a tip pointing left and an x, flush with the row's right end. The tip is cut
+  // out of one rectangle in the row's colour (`behind`): a separate triangle lands a pixel off.
+  bookmark(id, { label, color, notes }, behind, onRemove, t) {
+    const c = MARK_COLOR(t, color);
+    return h_flex().id(id).relative().flex_none().h(18).pl(12).pr(4).gap(4).items_center().bg(c).rounded_r(3)
+      .when(Boolean(notes), (el) => el.tooltip(notes))
+      .child(svg(ICON("bookmark-cut")).absolute().left(-2).top(-2).w(10).h(22).text_color(behind))
+      .child(div().max_w(150).truncate().text_size(11).font_medium().text_color(t.background).child(label))
+      .child(div().id(`${id}-x`).flex_none().p(2).rounded(4).cursor_pointer().opacity(0.6).hover((s) => s.opacity(1))
+        .on_click((_e, cx) => { cx.stop_propagation(); onRemove(cx); })
+        .child(svg(ICON("x")).size(10).text_color(t.background)));
+  }
+
+  // One row per unseen mark: the whole-file one first (no line), then by line.
+  markRows(rel, t, out) {
+    const abs = join(this.ctx.root, rel);
+    const marks = (this.marks[abs] ?? []).filter((m) => !m.seen).sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
     for (const m of marks) {
       const id = `m-${m.id}`;
       out.push(h_flex().id(id).min_h(24).flex_none().pl(30).pr(4).gap(7).items_center().rounded(6).cursor_pointer()
         .hover((s) => s.bg(t.hover))
-        .on_click((_e, cx) => this.open(abs, cx, null, m))
+        .on_click((_e, cx) => this.open(abs, cx, null, m.line ? m : null))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(rel, cx); })
         .child(div().size(6).flex_none().rounded(3).bg(MARK_COLOR(t, m.color)))
         .child(div().flex_1().min_w(0).text_size(12).text_color(t.muted).child(m.note || "(no note)"))
-        .child(div().flex_none().text_size(11).text_color(t.dim).child(`:${m.line}`))
+        .when(Boolean(m.line), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(`:${m.line}`)))
         .child(div().id(`${id}-x`).flex_none().p(3).rounded(5).cursor_pointer().hover((s) => s.bg(t.raised))
-          .on_click((_e, cx) => { cx.stop_propagation(); this.removeMark(abs, m.id, cx); })
+          .on_click((_e, cx) => { cx.stop_propagation(); this.seeMarks(abs, (x) => x.id === m.id, cx); })
           .child(svg(ICON("x")).size(11).text_color(t.dim))));
     }
   }
 
   topSection(t) {
-    const out = [], root = this.ctx.root;
-    const { files, folders } = this.topFiles();
-    const sorted = files.sort((a, b) => this.recency(b) - this.recency(a) || a.localeCompare(b));
-    for (const rel of sorted) {
-      const abs = join(root, rel), marks = this.marks[abs] ?? [];
-      const whole = marks.find((m) => !m.line);
-      const first = whole ?? marks[0];
-      out.push(this.fileRow(rel, t, { sub: dirOf(rel), dot: first ? MARK_COLOR(t, first.color) : null, idPrefix: "top" }));
-      if (whole?.note) out.push(h_flex().id(`mw-${whole.id}`).flex_none().pl(30).pr(4).gap(7).items_center()
-        .child(div().flex_1().min_w(0).text_size(12).text_color(t.dim).child(whole.note))
-        .child(div().id(`mw-${whole.id}-x`).flex_none().p(3).rounded(5).cursor_pointer().hover((s) => s.bg(t.raised))
-          .on_click((_e, cx) => { cx.stop_propagation(); this.removeMark(abs, whole.id, cx); })
-          .child(svg(ICON("x")).size(11).text_color(t.dim))));
-      this.markRows(abs, t, out);
+    const items = [], root = this.ctx.root;
+    const top = this.topFiles(), files = new Set(top.files), folders = new Map(top.folders.map((f) => [f.folder, f]));
+    // Marked files first, then what's only pinned; each group in the saved order.
+    const order = this.withNew(this.state.order[root] ?? []);
+    for (const key of [...order.filter((k) => this.isMarked(k)), ...order.filter((k) => !this.isMarked(k))]) {
+      const out = [];
+      if (files.has(key)) this.topFile(key, t, out);
+      else if (folders.has(key)) this.topFolder(folders.get(key), t, out);
+      else continue;
+      items.push(this.topItem(key, out, t));
     }
-    for (const { folder, files, loaded } of folders) {
-      const open = this.isExpanded(folder);
-      out.push(this.folderRow(folder, folder, 0, open, t, { mt: 4, pinned: true }));
-      if (!open) continue;
-      if (!loaded) out.push(div().pl(40).py(2).text_size(11).text_color(t.dim).child("Loading…"));
-      else if (!files.length) out.push(div().pl(40).py(2).text_size(11).text_color(t.dim).child("Empty"));
-      else this.pinnedTree(folder, files, 1, out, t);
-    }
-    if (!out.length) out.push(div().px(10).py(8).text_size(12).text_color(t.dim)
+    if (!items.length) items.push(div().px(10).py(8).text_size(12).text_color(t.dim)
       .child("Nothing pinned yet."));
-    return out;
+    return items;
+  }
+
+  topFile(rel, t, out) {
+    const abs = join(this.ctx.root, rel), marks = this.marks[abs] ?? [];
+    const whole = marks.find((m) => !m.line);
+    const first = whole ?? marks[0], reviewed = marks.length > 0 && marks.every((m) => m.seen);
+    out.push(this.fileRow(rel, t, {
+      sub: dirOf(rel), dot: first && !reviewed ? MARK_COLOR(t, first.color) : null,
+      bookmark: reviewed ? bookmarkOf(marks) : null, idPrefix: "top", drag: true,
+      onRemove: first ? (cx) => this.clearMarks(rel, cx) : null,
+    }));
+    this.markRows(rel, t, out);
+  }
+
+  topFolder({ folder, files, loaded }, t, out) {
+    const open = this.isExpanded(folder);
+    out.push(this.folderRow(folder, folder, 0, open, t, { pinned: true }));
+    if (!open) return;
+    if (!loaded) out.push(div().pl(40).py(2).text_size(11).text_color(t.dim).child("Loading…"));
+    else if (!files.length) out.push(div().pl(40).py(2).text_size(11).text_color(t.dim).child("Empty"));
+    else this.pinnedTree(folder, files, 1, out, t);
   }
 
   // A folder row of the pinned section. Click folds; right-click pins or unpins it.
-  folderRow(path, label, depth, open, t, { mt = 0, pinned = false } = {}) {
+  folderRow(path, label, depth, open, t, { pinned = false } = {}) {
     const id = `pf-${path}`, hovered = this.hover === id;
-    return h_flex().id(id).h(28).mt(mt).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
+    const click = (e, cx) => this.ctrlClick(e, join(this.ctx.root, path.slice(0, -1)), cx) || this.toggleExpanded(path, cx);
+    const row = h_flex().id(id).h(28).flex_none().pl(8 + depth * 16).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_hover((h, cx) => { const next = h ? id : this.hover === id ? null : this.hover; if (next !== this.hover) { this.hover = next; cx.notify(); } })
-      .on_click((e, cx) => this.ctrlClick(e, join(this.ctx.root, path.slice(0, -1)), cx) || this.toggleExpanded(path, cx))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.togglePin(path, cx); })
       .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(12).flex_none().text_color(t.dim))
       .child(svg(ICON("folder")).size(14).flex_none().text_color(t.muted))
       .child(div().flex_1().min_w(0).truncate().when(pinned, (el) => el.text_color(t.muted)).child(label))
       .child(this.pinButton(`${id}-pin`, path, t, pinned || hovered));
+    return pinned ? this.draggable(row, path, click) : row.on_click(click);
   }
 
   // The files under a pinned folder as a tree: subfolders first (folded until opened), then files,
@@ -756,7 +897,13 @@ export default class MidnightFiles extends View {
   }
 
   listView(t) {
-    const body = v_flex().id("mf-list").flex_1().min_h(0).overflow_y_scrollbar().p(6).gap(1);
+    // A drag ends on release; outside the list, or with the button let go outside the window, it's cancelled.
+    const body = v_flex().id("mf-list").flex_1().min_h(0).overflow_y_scrollbar().p(6).gap(1)
+      .on_window_mouse_move((e, cx) => { if (this.drag && e.pressed_button !== "left") this.endDrag(false, cx); })
+      .on_window_mouse_up("left", (e, cx) => {
+        const p = e.local_position, b = e.bounds;
+        this.endDrag(Boolean(p && b) && p.x >= 0 && p.y >= 0 && p.x <= b.width && p.y <= b.height, cx);
+      });
     if (!this.ctx) return body.child(div().p(8).text_size(12).text_color(t.dim).child("No folder"));
     if (this.query) {
       const hits = this.results();

@@ -43,9 +43,11 @@ Top to bottom, the window is a column on `canvas` `#050505`, with no system titl
       List view: a 42 px header with a search icon and a "Find a file…" field (12.8 px); then
       a `PINNED & MARKED` section (11 px `dim` caps) of 28 px file rows (file or file-text
       icon, name, its folder in 11 px `dim`, a pin button that shows on hover or when pinned);
-      a marked file has an 8 px dot in the mark's colour instead of the icon, its whole-file
-      note under it, and one 24 px row per line mark (6 px dot, note in 12 px `muted`, `:line`,
-      an × to dismiss). Pinned folders follow with their files indented. Empty: "Nothing
+      a marked file has an 8 px dot in the mark's colour instead of the icon, and under
+      it one 24 px row per mark, the whole-file one first (6 px dot, note in 12 px `muted`, `:line` if any,
+      an × to dismiss). Once all its marks are seen, a marked file shows its normal icon and, flush
+      right, an 18 px bookmark in the mark's colour (a triangular tip pointing left, 11 px label and a small × in `background`, all notes
+      as tooltip). Pinned folders show their files indented. Empty: "Nothing
       pinned yet." At the bottom a folded `ALL FILES` header (chevron, the root folder's
       name) opens an alphabetical tree with git status letters. Mark colours: tweak `ansi5`,
       read `ansi4`, warn `blocked`.
@@ -147,9 +149,9 @@ remembered. When a tab is selected some other way while Home is shown, the view 
 Work.
 
 **Files panel.** It shows the focused pane's git repo (its top folder), else the focused
-terminal's folder. The top section holds pinned files and marked files, newest first (the later of the
-file's change time and when it was last opened here), then pinned folders as folded trees,
-subfolders then files, alphabetical like the file tree.
+terminal's folder. The top section holds pinned files, marked files and pinned folders in a fixed order:
+drag a row to move it (an accent line shows where it lands; releasing outside the list cancels), marked files
+come before pinned-only ones, each group keeps its own order, and new items go at its end. Pinned folders are folded trees, subfolders then files, alphabetical like the file tree.
 Pin with the pin button or by right-clicking a row; right-click a folder in the tree to pin
 the folder. Typing in the header fuzzy-filters every file (`git ls-files -co
 --exclude-standard`, else a folder walk, up to 20,000 files); ↑/↓ pick, Enter opens, Esc
@@ -159,13 +161,15 @@ read); Revert drops the edits. When the file changes on disk it reloads if there
 edits, else a banner says "Changed on disk since you opened it." with Reload and Overwrite.
 CRLF files stay CRLF. Files on another machine open read-only. Clicking a line mark opens the
 file, scrolls a dozen lines past the line, selects it and shows the note above the editor.
-The × on a mark removes it. Ctrl+click a file path in a terminal to open it here, at its line.
+A clicked mark (or its ×) goes away; a whole-file mark opens the file from the top, and opening the file by its row counts too. When all
+of a file's marks are seen, the file stays, with a bookmark: the mark's tag, else the start of its note.
+The × on the file's row or bookmark removes its marks (a pinned file stays, as pinned); right-click only pins and unpins. Ctrl+click a file path in a terminal to open it here, at its line.
 Ctrl+click a row in the panel to open it in the system's default app (a folder in the file
 manager); Ctrl+Shift+click copies its absolute path (backslashes on Windows).
 Opening the Files panel clears the status line's dot for that folder.
 
 **Marks.** Agents mark files with `mods/midnight-files/mark.py` (`add <file> [--line N] --note
-… --color tweak|read|warn`, `clear`, `remove`, `list`), stdlib Python. A whole-file mark is a
+… --tag … --color tweak|read|warn`, `clear`, `remove`, `list`), stdlib Python. A whole-file mark is a
 report to read; a line mark is a value to tweak by hand, anchored by the line's text so it
 survives edits. `mods/midnight-files/skill/SKILL.md` is a Claude Code skill (`herdr-marks`)
 telling agents when to mark: always for reports and plans written for the person, for tweakable
@@ -332,8 +336,8 @@ Icons not in the mods' folders are Herdr's shipped ones (`mods/workspace-chrome/
 - Files and Changes in the status line (and `ctrl-shift-m` / `ctrl-shift-i` with the keys
   above) open, switch and close the side panel.
 - `python mods/midnight-files/mark.py add README.md --note "Read me" --color read` in a repo
-  puts an `accent` dot after Files in the status line; `ctrl-shift-m` shows README.md at the top
-  of Pinned & marked with its note, and the dot goes away.
+  puts an `accent` dot after Files in the status line; `ctrl-shift-m` shows README.md above the
+  pinned files in Pinned & marked with its note, and the dot goes away.
 - Opening a file, typing and pressing Ctrl+S saves it; changing it on disk meanwhile shows the
   Reload/Overwrite banner instead. Ctrl+click `path/to/file.py:12` in a terminal opens it at line 12.
 - With Claude Code signed in, both usage bars show a percentage and reset time within a minute.
