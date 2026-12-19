@@ -165,7 +165,8 @@ A clicked mark (or its ×) goes away; a whole-file mark opens the file from the 
 of a file's marks are seen, the file stays, with a bookmark: the mark's tag, else the start of its note.
 The × on the file's row or bookmark removes its marks (a pinned file stays, as pinned); right-click only pins and unpins. Ctrl+click a file path in a terminal to open it here, at its line.
 Ctrl+click a row in the panel to open it in the system's default app (a folder in the file
-manager); Ctrl+Shift+click copies its absolute path (backslashes on Windows).
+manager; on Windows, files that would run, like `.exe`, `.bat` or `.js`, are shown in their folder
+instead); Ctrl+Shift+click copies its absolute path (backslashes on Windows).
 Opening the Files panel clears the status line's dot for that folder.
 
 **Marks.** Agents mark files with `mods/midnight-files/mark.py` (`add <file> [--line N] --note

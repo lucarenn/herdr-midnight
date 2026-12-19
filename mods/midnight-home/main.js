@@ -119,13 +119,14 @@ const I = (name) => `mods/workspace-chrome/${name}.svg`;
 
 // The creature beside the heading: tagged Aseprite animations built into home-anim.js by
 // branding/build_home_anim.py. It rests on the default frame (REST) between animations.
-// After a random pause (`pause`: shortest and longest, ms) it plays a random animation,
+// Each time Home opens it waits `helloDelay` ms and plays the `hello` animation (a tag name).
+// From then on, after a random pause (`pause`: shortest and longest, ms) it plays a random animation,
 // never the same one twice in a row; each tag's `weight` (set in the build script) makes
 // it more or less likely. Each frame lasts its own Aseprite duration, one timer per frame,
 // and it only animates while Home is on screen.
 // lift: px the creature's box sits above the heading's bottom, so its feet (on the frame's
 // second-to-last row) line up with the bottom of the letters. Measured from a screenshot.
-const POSE = { px: 4, pause: [5000, 16000], lift: 3 };
+const POSE = { px: 4, hello: "wave", helloDelay: 300, pause: [5000, 16000], lift: 3 };
 
 function creature(index) {
   const px = POSE.px;
@@ -185,9 +186,9 @@ export default class MidnightHome extends View {
     this.greeting = pickGreeting(null);
     this.poseFrame = REST;
     this.poseLast = -1;
+    this.poseRun = 0;
     if (checking()) return;
     this.scheduleMeteor(cx);
-    this.schedulePose(cx);
     cx.timer.every(WAVE.poll, (cx) => this.watchWave(cx));
     this.input.focus();
     cx.spawn(async () => {
@@ -270,32 +271,43 @@ export default class MidnightHome extends View {
     return options[options.length - 1];
   }
 
-  schedulePose(cx) {
-    const [low, high] = POSE.pause;
-    cx.timer.after(Math.round(low + (high - low) * Math.random()), (cx) => this.startPose(cx));
+  // Home just opened: greet with the hello animation, then carry on with random ones.
+  // A new `run` number ends whatever loop was still going from the last visit.
+  helloPose(cx) {
+    const run = ++this.poseRun;
+    this.poseFrame = REST;
+    const hello = ANIMATIONS.findIndex((anim) => anim.name === POSE.hello);
+    if (hello < 0) this.schedulePose(cx, run);
+    else cx.timer.after(POSE.helloDelay, (cx) => this.startPose(cx, run, hello));
   }
 
-  startPose(cx) {
-    if (!ANIMATIONS.length) return;
+  schedulePose(cx, run) {
+    const [low, high] = POSE.pause;
+    cx.timer.after(Math.round(low + (high - low) * Math.random()), (cx) => this.startPose(cx, run));
+  }
+
+  startPose(cx, run, index = null) {
+    if (run !== this.poseRun || !ANIMATIONS.length) return;
     if (!this.homeShown()) {
-      this.schedulePose(cx);
+      this.schedulePose(cx, run);
       return;
     }
-    this.poseLast = this.nextPose();
-    this.stepPose(cx, ANIMATIONS[this.poseLast], 0);
+    this.poseLast = index ?? this.nextPose();
+    this.stepPose(cx, run, ANIMATIONS[this.poseLast], 0);
   }
 
   // Show frame `step` of `anim`, then the next after its duration; back to rest at the
   // end, or at once if Home goes away. Repaints only when the picture changes.
-  stepPose(cx, anim, step) {
+  stepPose(cx, run, anim, step) {
+    if (run !== this.poseRun) return;
     const done = step >= anim.frames.length || !this.homeShown();
     const frame = done ? REST : anim.frames[step];
     if (frame !== this.poseFrame) {
       this.poseFrame = frame;
       cx.notify();
     }
-    if (done) this.schedulePose(cx);
-    else cx.timer.after(anim.durations[step], (cx) => this.stepPose(cx, anim, step + 1));
+    if (done) this.schedulePose(cx, run);
+    else cx.timer.after(anim.durations[step], (cx) => this.stepPose(cx, run, anim, step + 1));
   }
 
   // Launch a wave each time Home comes on screen; nothing while it stays up
@@ -307,6 +319,7 @@ export default class MidnightHome extends View {
     if (arrived) {
       this.greeting = pickGreeting(this.greeting);
       this.launchWave(cx);
+      this.helloPose(cx);
       cx.notify();
     }
   }
